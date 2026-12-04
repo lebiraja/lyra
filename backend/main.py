@@ -42,7 +42,10 @@ def setup_logging() -> None:
 setup_logging()
 logger = logging.getLogger("backend")
 
-from backend.core.llm import LLMClient
+from backend.core.brain import make_brain
+from backend.core.brain.adapter import BrainLLM
+from backend.core.brain.egress import EgressLog
+from backend.core.resilience import CircuitBreaker
 from backend.core.personas import PersonaRegistry
 from backend.core.pipeline import LatencyStats
 from backend.db import Database
@@ -93,12 +96,30 @@ async def lifespan(app: FastAPI):
             settings.LLM_MAX_TOKENS,
         )
 
-    app.state.llm = LLMClient(
-        base_url=settings.LLM_BASE_URL,
-        model=settings.LLM_MODEL,
-        max_tokens=settings.LLM_MAX_TOKENS,
-        temperature=settings.LLM_TEMPERATURE,
+    # Brain (D-49/D-52): an API in the POC, local llama.cpp after the swap; both behind BrainClient.
+    app.state.egress_log = EgressLog(app.state.store.db)
+    await app.state.egress_log.ensure_table()
+    app.state.brain_breaker = CircuitBreaker("brain")
+    app.state.brain = make_brain(settings, app.state.egress_log, breaker=app.state.brain_breaker)
+    app.state.llm = BrainLLM(app.state.brain, max_tokens=settings.LLM_MAX_TOKENS)
+    logger.info("Brain provider: %s (egress log on)", settings.BRAIN_PROVIDER)
+
+    # Memory v4 services (archive writer, worker, search). Jobs use the brain unless switched off.
+    from backend.memory.services import build_memory_services
+
+    embedder = None
+    try:
+        from backend.memory.vectors import EmbeddingGemmaEmbedder
+
+        embedder = EmbeddingGemmaEmbedder()
+    except Exception as e:  # sentence-transformers is optional until the image gets it
+        logger.warning("Embedder unavailable (%s): lexical search only", e)
+    app.state.memory = await build_memory_services(
+        app.state.store,
+        embedder=embedder,
+        llm=None if settings.MEMORY_JOBS_BRAIN == "off" else app.state.brain,
     )
+    app.state.memory.start()
 
     logger.info("Loading STT (Whisper %s, %s, %s)...", settings.STT_MODEL, settings.STT_DEVICE, settings.STT_COMPUTE_TYPE)
     from backend.core.stt import WhisperSTT
@@ -156,6 +177,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    await app.state.memory.stop()
     await app.state.llm.close()
     if app.state.graph_store is not None:
         await app.state.graph_store.close()
@@ -163,7 +185,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Lyra", version="3.0.1", lifespan=lifespan)
+from backend.api import memory_rest  # noqa: E402
+
 app.include_router(rest.router, prefix="/api")
+app.include_router(memory_rest.router)
 app.include_router(ws.router)
 
 

@@ -23,9 +23,20 @@ Protocol (server -> client):
 import asyncio
 import json
 import logging
+from typing import Any, get_args
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from backend.api.protocol import (
+    PROTOCOL_VERSION,
+    BinaryTag,
+    CloseCode,
+    ErrorCode,
+    ServerMessage,
+    pack_binary_frame,
+    turn_id_hash,
+    unpack_binary_frame,
+)
 from backend.config import settings
 from backend.core.emotion import EmotionBuffer, EmotionFusion
 from backend.core.pipeline import ConversationPipeline
@@ -33,6 +44,75 @@ from backend.core.vad import TurnDetector
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# type -> pydantic model for every protocol-v4 server message (the single source of truth is protocol.py)
+_V4_MODELS = {
+    m.model_fields["type"].default: m for m in get_args(get_args(ServerMessage)[0])
+}
+# v3 message names that map onto a v4 one
+_V4_RENAME = {"assistant_greeting": "assistant_delta"}
+
+
+def to_v4(msg: dict[str, Any]) -> dict[str, Any] | None:
+    """Project a pipeline message onto the v4 schema: rename, drop unknown fields, drop non-v4 types."""
+    kind = _V4_RENAME.get(msg.get("type", ""), msg.get("type", ""))
+    model = _V4_MODELS.get(kind)
+    if model is None:
+        return None
+    data = {k: v for k, v in msg.items() if k in model.model_fields and k != "type"}
+    try:
+        return model(type=kind, **data).model_dump(mode="json", exclude_none=True)
+    except Exception:
+        logger.debug("dropping message that does not fit protocol v4: %s", kind, exc_info=True)
+        return None
+
+
+class Wire:
+    """Per-connection output: v3 = raw JSON + raw PCM; v4 = projected JSON + tagged binary frames."""
+
+    def __init__(self, ws: WebSocket) -> None:
+        self.ws = ws
+        self.v4 = False
+        self.seq = 0
+        self.turn_id = lambda: ""
+
+    async def send_json(self, msg: dict[str, Any]) -> None:
+        if not self.v4:
+            await self.ws.send_json(msg)
+            return
+        out = to_v4(msg)
+        if out is not None:
+            await self.ws.send_json(out)
+
+    async def send_bytes(self, pcm: bytes) -> None:
+        if not self.v4:
+            await self.ws.send_bytes(pcm)
+            return
+        self.seq += 1
+        await self.ws.send_bytes(
+            pack_binary_frame(BinaryTag.TTS_PCM16, self.seq, pcm, turn_hash=turn_id_hash(self.turn_id()))
+        )
+
+
+class KeyframeBroker:
+    """Hands the 0x03 JPEG the client sends after `request_keyframe` to whoever is waiting for it."""
+
+    def __init__(self) -> None:
+        self._waiter: asyncio.Future[bytes] | None = None
+
+    async def wait(self, timeout: float) -> bytes | None:
+        loop = asyncio.get_running_loop()
+        self._waiter = loop.create_future()
+        try:
+            return await asyncio.wait_for(self._waiter, timeout)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self._waiter = None
+
+    def deliver(self, jpeg: bytes) -> None:
+        if self._waiter is not None and not self._waiter.done():
+            self._waiter.set_result(jpeg)
 
 
 async def _fer_loop(
@@ -65,6 +145,8 @@ async def _fer_loop(
 async def chat_websocket(websocket: WebSocket):
     app = websocket.app
     await websocket.accept()
+    wire = Wire(websocket)
+    keyframes = KeyframeBroker()
 
     turn_detector = TurnDetector(
         vad=app.state.make_vad(),
@@ -89,8 +171,8 @@ async def chat_websocket(websocket: WebSocket):
         db=app.state.store,
         personas=app.state.personas,
         context_tokens=settings.LLM_CONTEXT_TOKENS,
-        send_json=websocket.send_json,
-        send_bytes=websocket.send_bytes,
+        send_json=wire.send_json,
+        send_bytes=wire.send_bytes,
         stats=app.state.stats,
         ser=app.state.ser,
         fer_buffer=fer_buffer,
@@ -101,8 +183,24 @@ async def chat_websocket(websocket: WebSocket):
         memory_extractor=app.state.memory_extractor,
         memory_consolidator=app.state.memory_consolidator,
     )
+    wire.turn_id = lambda: pipeline.turn_id
     pipeline.allow_barge_in = settings.ALLOW_BARGE_IN
     pipeline.echo_tail_s = settings.ECHO_TAIL_S
+
+    async def on_look() -> str | None:
+        """[look] route: wait for the client's keyframe, describe it with the LOCAL vision model (D-50)."""
+        jpeg = await keyframes.wait(settings.KEYFRAME_TIMEOUT_S)
+        if jpeg is None:
+            return "You couldn't see anything just now (camera off or no picture): say so naturally."
+        glance = getattr(app.state, "glance", None)
+        if glance is None:
+            return "You got a picture but have no way to look at it right now: say so naturally."
+        question = pipeline.last_user_text or "What is happening in front of the camera?"
+        answer = await glance.ask(jpeg, question)
+        return f"What you can see right now (from the camera): {answer}"
+
+    pipeline.on_look = on_look
+    app.state.glance_keyframes = keyframes
 
     # FER background loop (started on first video frame)
     fer_task: asyncio.Task | None = None
@@ -115,7 +213,17 @@ async def chat_websocket(websocket: WebSocket):
                 break
 
             if "bytes" in data and data["bytes"] is not None:
-                await pipeline.handle_audio(data["bytes"])
+                if wire.v4:
+                    try:
+                        frame = unpack_binary_frame(data["bytes"])
+                    except ValueError:
+                        continue
+                    if frame.tag == BinaryTag.MIC_PCM16:
+                        await pipeline.handle_audio(frame.payload)
+                    elif frame.tag == BinaryTag.KEYFRAME_JPEG:
+                        keyframes.deliver(frame.payload)
+                else:
+                    await pipeline.handle_audio(data["bytes"])
             elif "text" in data and data["text"] is not None:
                 try:
                     msg = json.loads(data["text"])
@@ -123,6 +231,35 @@ async def chat_websocket(websocket: WebSocket):
                     continue
 
                 match msg.get("type"):
+                    case "hello":
+                        if msg.get("protocol") != PROTOCOL_VERSION:
+                            wire.v4 = True
+                            await wire.send_json({
+                                "type": "error", "code": ErrorCode.PROTOCOL_MISMATCH.value,
+                                "message": "App updated, reload.", "retryable": False,
+                            })
+                            await websocket.close(code=CloseCode.PROTOCOL_MISMATCH)
+                            break
+                        wire.v4 = True
+                        previous = getattr(app.state, "active_ws", None)
+                        if previous is not None and previous is not websocket:
+                            try:
+                                await previous.close(code=CloseCode.TAKEN_OVER)
+                            except Exception:
+                                pass
+                        app.state.active_ws = websocket
+                        pipeline.lang_pin = msg.get("lang_pin", "auto")
+                        session_id = await pipeline.set_session(msg.get("session_id"), None)
+                        await wire.send_json({"type": "session", "session_id": session_id, "profile_version": 0})
+                        await wire.send_json({"type": "state", "state": "listening"})
+                    case "ping":
+                        await wire.send_json({"type": "pong", "t": msg.get("t", 0)})
+                    case "set_lang":
+                        pipeline.lang_pin = msg.get("pin", "auto")
+                    case "quiet":
+                        pipeline.quiet_until = __import__("time").monotonic() + 60.0 * float(msg.get("minutes", 0) or 0)
+                    case "camera" | "percept" | "playback":
+                        pass  # consumed by the perception/echo-guard wiring (percept track)
                     case "set_session":
                         session_id = await pipeline.set_session(
                             msg.get("session_id"), msg.get("persona")
@@ -166,6 +303,8 @@ async def chat_websocket(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
+        if getattr(app.state, "active_ws", None) is websocket:
+            app.state.active_ws = None
         if fer_task:
             fer_task.cancel()
             try:

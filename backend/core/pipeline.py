@@ -116,6 +116,9 @@ class ConversationPipeline:
         self.turn_id = ""
         self.on_look: Callable[[], Awaitable[str | None]] | None = None  # returns scene text for the [look] route
         self.last_route = "reflex"
+        self.last_user_text = ""
+        self.lang_pin = "auto"
+        self.quiet_until = 0.0
         self._events = EventWriter(self.db.record_event)  # delta rows are written off the token loop
 
         # Half-duplex echo guard: while the assistant is producing audio (and for a
@@ -417,6 +420,7 @@ class ConversationPipeline:
                     metadata={"language": detected_lang},
                 )
 
+            self.last_user_text = text
             await self._store_message(
                 "user",
                 text,
