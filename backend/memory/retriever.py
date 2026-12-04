@@ -71,10 +71,6 @@ class HybridMemoryRetriever:
             metadata["graph"] = graph_context.metadata
             metadata["retrieval_mode"] = "hybrid-graph"
 
-        if persona_id in ("lyra", "medusa"):
-            summaries = await self.store.get_memories(persona_id, limit=4)
-            semantic_memories.extend(summaries)
-
         deduped_semantic = list(dict.fromkeys(semantic_memories))[: self.semantic_limit]
         deduped_facts = list(dict.fromkeys(facts))[: self.semantic_limit]
         return RetrievedContext(
