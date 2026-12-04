@@ -1,0 +1,9 @@
+id: mix_standup
+lang: mix
+title: Tanglish standup update
+turns:
+  - user: "இன்னைக்கு morning standup கொஞ்சம் late ஆச்சு, deployment issue."
+    expected_lang: mix
+    rubric_notes: "Natural Tanglish without translating technical terms."
+  - user: "இப்போ fix பண்ணிட்டோம், relief ஆக இருக்கு."
+    expected_lang: mix

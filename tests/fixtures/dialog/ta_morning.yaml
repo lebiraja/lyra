@@ -1,0 +1,9 @@
+id: ta_morning
+lang: ta
+title: Morning check-in in Tamil
+turns:
+  - user: "காலை வணக்கம், இன்னைக்கு ரொம்ப வேலை இருக்கு."
+    expected_lang: ta
+    rubric_notes: "Warm Tamil reply matching script."
+  - user: "முதல்ல report முடிக்கணும்."
+    expected_lang: ta
