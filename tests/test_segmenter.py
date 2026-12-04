@@ -72,3 +72,37 @@ def test_clean_for_speech_leaves_plain_text():
 
 def test_flush_empty():
     assert SentenceSegmenter().flush() == []
+
+
+def test_clause_segmenter_first_chunk_cuts_at_clause_after_3_words():
+    from backend.core.segmenter import ClauseSegmenter
+
+    seg = ClauseSegmenter()
+    # "Wait," is only 1 word -> held; "Wait, I hear you," is 4 words (>= 3) -> emitted
+    assert seg.feed("Wait, ") == []
+    out = seg.feed("I hear you, and we can look at that. Next sentence")
+    assert out == ["Wait, I hear you,", "and we can look at that."]
+    assert seg.flush() == ["Next sentence"]
+
+
+def test_clause_segmenter_first_chunk_caps_at_9_words():
+    from backend.core.segmenter import ClauseSegmenter
+
+    seg = ClauseSegmenter()
+    out = seg.feed("one two three four five six seven eight nine ten eleven. ")
+    assert out == ["one two three four five six seven eight nine"]
+    assert seg.flush() == ["ten eleven."]
+
+
+def test_tamil_punctuation_danda_and_clauses():
+    from backend.core.segmenter import ClauseSegmenter
+
+    seg = SentenceSegmenter()
+    out = seg.feed("வணக்கம் நண்பரே। நீங்கள் எப்படி இருக்கிறீர்கள்? நலமா")
+    assert out == ["வணக்கம் நண்பரே।", "நீங்கள் எப்படி இருக்கிறீர்கள்?"]
+    assert seg.flush() == ["நலமா"]
+
+    cseg = ClauseSegmenter()
+    out2 = cseg.feed("இன்னைக்கு ரொம்ப காலைல, நான் சீக்கிரம் எழுந்தேன். அப்புறம் காபி குடிச்சேன்!")
+    assert out2 == ["இன்னைக்கு ரொம்ப காலைல,", "நான் சீக்கிரம் எழுந்தேன்.", "அப்புறம் காபி குடிச்சேன்!"]
+
