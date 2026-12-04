@@ -117,6 +117,9 @@ class ConversationPipeline:
         self.on_look: Callable[[], Awaitable[str | None]] | None = None  # returns scene text for the [look] route
         self.last_route = "reflex"
         self.last_user_text = ""
+        self._last_lang = "en"
+        self.companion = None  # per-connection Companion (ws.py)
+        self.memory = None  # MemoryServices (ws.py)
         self.lang_pin = "auto"
         self.quiet_until = 0.0
         self._events = EventWriter(self.db.record_event)  # delta rows are written off the token loop
@@ -274,6 +277,8 @@ class ConversationPipeline:
         pcm = np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32) / 32768.0
         for event in self.turns.process(pcm):
             if event.kind == "speech_start":
+                if self.companion is not None:
+                    self.companion.user_speaking = True
                 if self.allow_barge_in:
                     await self._barge_in()
                 await self._record_event("speech_start_detected")
@@ -295,6 +300,8 @@ class ConversationPipeline:
         if self.memory_consolidator is not None and self.session_id is not None:
             await self.memory_consolidator.consolidate_session(self.session_id)
         await self._record_event("session_closed")
+        if self.memory is not None and self.session_id is not None:
+            await self.memory.worker.on_session_end(self.session_id)
         await self._events.close()
 
     # ------------------------------------------------------------------- turn
@@ -316,6 +323,9 @@ class ConversationPipeline:
         in the browser (not just when it was sent), plus a tail for the echo decay.
         """
         self._busy = False
+        if self.companion is not None:
+            self.companion.user_speaking = False
+            self.companion.last_speech_end = max(time.monotonic(), self._plays_until)
         self._echo_guard_until = max(time.monotonic(), self._plays_until) + self.echo_tail_s
         self.turns.reset()  # forget any echo frames buffered during speech
 
@@ -421,6 +431,8 @@ class ConversationPipeline:
                 )
 
             self.last_user_text = text
+            self._last_lang = detected_lang
+            turn_started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             await self._store_message(
                 "user",
                 text,
@@ -428,19 +440,43 @@ class ConversationPipeline:
                     "language": detected_lang,
                     "emotion_label": self._current_emotion.label,
                     "emotion_confidence": self._current_emotion.confidence,
+                    # archive columns (migration 003): every turn verbatim with its language and mode
+                    "turn_id": self.turn_id,
+                    "lang": detected_lang,
+                    "lang_ratio": script_ratio(text),
+                    "input_mode": "voice" if audio is not None else "text",
+                    "started_at": turn_started_at,
                 },
             )
+            if self.memory is not None:
+                self.memory.worker.note_activity()
+            if self.companion is not None:
+                await self.companion.on_user_turn(
+                    text,
+                    lang=detected_lang,
+                    voice_label=self._current_emotion.label if self._current_emotion.source != "none" else None,
+                )
 
             # 2. Build windowed history, then stream LLM -> segment -> TTS
             messages = await self._windowed_messages(query=text)
             assistant_text = await self._stream_and_speak(messages, detected_lang, partial=partial)
             assistant_text = strip_emojis_and_emoticons(assistant_text)
 
+            if self.companion is not None:
+                assistant_text = self.companion.clean_reply(assistant_text)
+                self.companion.on_reply_done(getattr(self.llm, "last_mood", None))
             await self._store_message(
                 "assistant",
                 assistant_text,
-                metadata={"language": detected_lang},
+                metadata={
+                    "language": detected_lang,
+                    "turn_id": self.turn_id,
+                    "lang": detected_lang,
+                    "route": self.last_route,
+                    "ended_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                },
             )
+            self._enqueue_signals()
             if self.memory_extractor is not None:
                 await self.memory_extractor.extract_from_turn(
                     session_id=self.session_id,
@@ -458,7 +494,10 @@ class ConversationPipeline:
             said = assistant_text or "".join(partial)
             said = strip_emojis_and_emoticons(said)
             if said:
-                await self._store_message("assistant", said)
+                await self._store_message(
+                    "assistant", said,
+                    metadata={"turn_id": self.turn_id, "spoken_text": said, "interrupted": True, "lang": detected_lang},
+                )
             raise
         except Exception as e:
             code, retryable = _error_code(e)
@@ -470,6 +509,28 @@ class ConversationPipeline:
             await self._emit_state("listening")
         finally:
             self._end_busy()
+
+    def _enqueue_signals(self) -> None:
+        """Per-turn signals (voice/face affect, attention) into the archive; text/labels only (S8)."""
+        if self.memory is None:
+            return
+        from backend.memory.archive import SignalsWrite
+
+        emo = self._current_emotion
+        percept = self.companion.percept.snapshot() if self.companion is not None and self.companion.camera_on else None
+        self.memory.events.enqueue(
+            SignalsWrite(
+                turn_id=self.turn_id,
+                voice_emotion={emo.label: float(emo.confidence)} if emo.source != "none" else None,
+                face_affect=(
+                    {percept.face_affect.label: float(percept.face_affect.confidence)}
+                    if percept is not None and percept.face_affect is not None
+                    else None
+                ),
+                attention=1.0 if percept is not None and percept.attention else None,
+                present=1.0 if percept is not None and percept.present else None,
+            )
+        )
 
     async def _hear(self, audio: np.ndarray):
         """Run the async HearStage and present it as an STTResult (+ drop silently on E9)."""
