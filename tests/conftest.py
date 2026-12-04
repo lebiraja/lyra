@@ -83,21 +83,22 @@ class FakePersonaRegistry:
     def __init__(self, personas: dict[str, Persona] | None = None):
         self._personas = personas or {
             # Non-proactive, memory-less persona: the default here so plain
-            # pipeline tests don't trigger Medusa's greeting or summaries.
+            # pipeline tests don't trigger Lyra's greeting or summaries.
             "plain": Persona(
                 id="plain", name="Plain", tagline="test persona", voice="af_heart",
                 proactive=False, cross_session_memory=False,
                 system_prompt="You are a test assistant.",
             ),
-            "medusa": Persona(
-                id="medusa", name="Medusa", tagline="the friend to share all the things", voice="af_heart",
+            "lyra": Persona(
+                id="lyra", name="Lyra", tagline="the friend to share all the things", voice="af_heart",
                 proactive=True, cross_session_memory=True,
-                system_prompt="You are Medusa, the friend to share all the things. What you remember:\n{memory}",
+                system_prompt="You are Lyra, the friend to share all the things. What you remember:\n{memory}",
             ),
         }
 
     def get(self, persona_id):
-        return self._personas.get(persona_id or "", self._personas["plain"])
+        persona_id = {"medusa": "lyra"}.get(persona_id or "", persona_id or "")  # D-41 alias
+        return self._personas.get(persona_id, self._personas["plain"])
 
     def exists(self, persona_id):
         return persona_id in self._personas

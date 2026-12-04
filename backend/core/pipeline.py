@@ -174,7 +174,7 @@ class ConversationPipeline:
         """Resume or start a conversation under a chosen persona.
 
         Resuming an existing session keeps its stored persona (locked per
-        conversation). A new session adopts `persona_id`. Proactive personas (Medusa)
+        conversation). A new session adopts `persona_id`. Proactive personas (Lyra)
         load their cross-session memory and open with a spoken greeting.
         """
         # Summarize the conversation we're leaving (memory personas only).
@@ -212,7 +212,7 @@ class ConversationPipeline:
 
         await self._load_prompt()
 
-        # Proactive personas (Medusa) greet on entering a fresh conversation.
+        # Proactive personas (Lyra) greet on entering a fresh conversation.
         is_empty = not await self.db.get_messages(self.session_id)
         if self.persona.proactive and is_empty:
             self._start_greeting()
@@ -431,7 +431,7 @@ class ConversationPipeline:
             self._end_busy()
 
     async def _run_greeting(self) -> None:
-        """Proactive opening (Medusa): speak first, no user turn."""
+        """Proactive opening (Lyra): speak first, no user turn."""
         assert self.session_id is not None
         greeting = ""
         partial: list[str] = []

@@ -12,7 +12,7 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL DEFAULT 'New conversation',
-    persona TEXT NOT NULL DEFAULT 'medusa',
+    persona TEXT NOT NULL DEFAULT 'lyra',
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS messages (
@@ -62,7 +62,7 @@ CREATE INDEX IF NOT EXISTS idx_memory_artifacts_key
 CREATE INDEX IF NOT EXISTS idx_memory_artifacts_status
     ON memory_artifacts(status, valid_to);
 
--- Rolling per-conversation summaries for personas with cross-session memory (Medusa).
+-- Rolling per-conversation summaries for personas with cross-session memory (Lyra).
 CREATE TABLE IF NOT EXISTS memories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     persona TEXT NOT NULL,
@@ -98,7 +98,7 @@ class Database:
         columns = {row["name"] for row in await cur.fetchall()}
         if "persona" not in columns:
             await self._db.execute(
-                "ALTER TABLE sessions ADD COLUMN persona TEXT NOT NULL DEFAULT 'medusa'"
+                "ALTER TABLE sessions ADD COLUMN persona TEXT NOT NULL DEFAULT 'lyra'"
             )
 
         cur = await self._db.execute("PRAGMA table_info(conversation_events)")
@@ -168,7 +168,7 @@ class Database:
         assert self._db is not None, "Database not connected"
         return self._db
 
-    async def create_session(self, persona: str = "medusa") -> str:
+    async def create_session(self, persona: str = "lyra") -> str:
         session_id = str(uuid.uuid4())
         await self.db.execute(
             "INSERT INTO sessions (id, persona, created_at) VALUES (?, ?, ?)",
@@ -394,7 +394,7 @@ class Database:
         )
         await self.db.commit()
 
-    # ---- cross-session memory (Medusa) ----
+    # ---- cross-session memory (Lyra) ----
 
     async def save_memory(self, persona: str, session_id: str | None, summary: str) -> None:
         await self.db.execute(
@@ -404,10 +404,13 @@ class Database:
         await self.db.commit()
 
     async def get_memories(self, persona: str, limit: int = 12) -> list[str]:
-        """Most recent memory summaries for a persona, oldest-first for prompt order."""
+        """Most recent memory summaries for a persona, oldest-first for prompt order.
+
+        Summaries saved under the pre-rename id "medusa" belong to "lyra" (D-41)."""
+        ids = ("lyra", "medusa") if persona in ("lyra", "medusa") else (persona,)
         cur = await self.db.execute(
-            "SELECT summary FROM memories WHERE persona = ? ORDER BY id DESC LIMIT ?",
-            (persona, limit),
+            f"SELECT summary FROM memories WHERE persona IN ({','.join('?' * len(ids))}) ORDER BY id DESC LIMIT ?",
+            (*ids, limit),
         )
         rows = await cur.fetchall()
         return [r["summary"] for r in reversed(rows)]
@@ -417,3 +420,22 @@ class Database:
             "SELECT 1 FROM memories WHERE session_id = ?", (session_id,)
         )
         return await cur.fetchone() is not None
+
+
+def adopt_legacy_db(path: Path) -> bool:
+    """D-41: if `lyra.db` is missing but the pre-rename `medusa.db` exists beside it, COPY it
+    (never move) after a WAL checkpoint, so existing conversations survive the rename.
+    `medusa.db` stays in place as a backup. Returns True when a copy was made."""
+    import shutil
+    import sqlite3
+
+    legacy = path.with_name("medusa.db")
+    if path.exists() or not legacy.exists():
+        return False
+    con = sqlite3.connect(legacy)
+    try:
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        con.close()
+    shutil.copy2(legacy, path)
+    return True

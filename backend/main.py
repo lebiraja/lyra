@@ -1,4 +1,4 @@
-"""Medusa backend — FastAPI app factory (bilingual EN/TA)."""
+"""Lyra backend — FastAPI app factory (bilingual EN/TA)."""
 
 from contextlib import asynccontextmanager
 
@@ -12,7 +12,7 @@ from backend.config import settings
 
 def setup_logging() -> None:
     os.makedirs(settings.LOGS_DIR, exist_ok=True)
-    log_file = settings.LOGS_DIR / "medusa.log"
+    log_file = settings.LOGS_DIR / "lyra.log"
     
     formatter = logging.Formatter(
         "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
@@ -59,6 +59,10 @@ async def lifespan(app: FastAPI):
     app.state.stats = LatencyStats()
     app.state.personas = PersonaRegistry()
 
+    from backend.db import adopt_legacy_db
+
+    if adopt_legacy_db(settings.DB_PATH):
+        logger.info("Copied medusa.db to %s (D-41); the old file is kept as a backup", settings.DB_PATH.name)
     app.state.store = Database(settings.DB_PATH)
     await app.state.store.connect()
     app.state.graph_store = await create_semantic_memory_store()
@@ -158,7 +162,7 @@ async def lifespan(app: FastAPI):
     await app.state.store.close()
 
 
-app = FastAPI(title="Medusa", version="3.0.1", lifespan=lifespan)
+app = FastAPI(title="Lyra", version="3.0.1", lifespan=lifespan)
 app.include_router(rest.router, prefix="/api")
 app.include_router(ws.router)
 

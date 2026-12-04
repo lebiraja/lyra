@@ -6,7 +6,17 @@ import {
   type Message,
 } from '@/types/protocol';
 
-const SESSION_KEY = 'medusa.session';
+const SESSION_KEY = 'lyra.session';
+const LEGACY_SESSION_KEY = 'medusa.session';
+
+/** One-time move of the pre-rename key (D-41): read the old key, write the new one, drop the old. */
+function migrateSessionKey(): void {
+  const old = localStorage.getItem(LEGACY_SESSION_KEY);
+  if (old === null) return;
+  if (localStorage.getItem(SESSION_KEY) === null) localStorage.setItem(SESSION_KEY, old);
+  localStorage.removeItem(LEGACY_SESSION_KEY);
+}
+migrateSessionKey();
 
 export interface ChatLine {
   id: string;

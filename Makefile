@@ -18,11 +18,11 @@ logs:
 
 # Unit + protocol tests (fake engines, fast). Source is bind-mounted so no rebuild is needed after edits.
 test:
-	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro backend pytest -q
+	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro -v ./config:/app/config:ro backend pytest -q
 
 # Smoke tests against real ONNX models (needs `make models` first)
 test-smoke:
-	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro backend pytest -q -m smoke
+	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro -v ./config:/app/config:ro backend pytest -q -m smoke
 
 # Pyflakes (ruff) on backend + tests; TypeScript strict check on the frontend
 lint:

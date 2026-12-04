@@ -13,7 +13,7 @@ Protocol (server -> client):
   {"type":"state","state":"listening"|"transcribing"|"generating"|"speaking"}
   {"type":"user_transcript","text": str, "language": str, "language_probability": float}
   {"type":"assistant_delta","text": str}
-  {"type":"assistant_greeting","text": str}   # proactive opening (Medusa)
+  {"type":"assistant_greeting","text": str}   # proactive opening (Lyra)
   {"type":"assistant_done","text": str}
   {"type":"interrupted"}
   {"type":"emotion","label": str, "confidence": float, "source": str}

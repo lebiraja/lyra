@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time model download for Medusa (v3). Everything lands in ./models/.
+# One-time model download for Lyra. Everything lands in ./models/.
 # After this completes, the app only needs the network once more: the backend's first start
 # auto-downloads Whisper + the emotion models (see the NOTE at the end).
 # (The old step 5 ran `transformers` on the host Python, which fails without it installed.)

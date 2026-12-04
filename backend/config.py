@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     NEO4J_DATABASE: str = "neo4j"
     NEO4J_CONNECT_TIMEOUT_S: float = 5.0
 
-    DB_PATH: Path = BASE_DIR / "data" / "medusa.db"
+    DB_PATH: Path = BASE_DIR / "data" / "lyra.db"
     LOGS_DIR: Path = BASE_DIR / "logs"
 
     @property

@@ -5,20 +5,20 @@ interface PersonaPickerProps {
   onBegin: (personaId: string) => void;
 }
 
-/** The opening screen: welcome to Medusa, the friend to share all the things. */
+/** The opening screen: welcome to Lyra, the friend to share all the things. */
 export function PersonaPicker({ onBegin }: PersonaPickerProps) {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
-  const [personaId, setPersonaId] = useState('medusa');
+  const [personaId, setPersonaId] = useState('lyra');
 
   useEffect(() => {
     api
       .listPersonas()
       .then((list) => {
         setLoading(false);
-        const medusa = list.find((p) => p.id === 'medusa') || list[0];
-        if (medusa) {
-          setPersonaId(medusa.id);
+        const lyra = list.find((p) => p.id === 'lyra') || list[0];
+        if (lyra) {
+          setPersonaId(lyra.id);
         }
       })
       .catch(() => {
@@ -31,7 +31,7 @@ export function PersonaPicker({ onBegin }: PersonaPickerProps) {
     <main className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-8 px-6">
       <div className="text-center space-y-4">
         <h1 className="font-serif text-5xl font-extralight tracking-widest text-ink transition-all duration-700 animate-pulse">
-          Medusa
+          Lyra
         </h1>
         <p className="font-serif text-sm italic tracking-wide text-ink-dim/90">
           the friend to share all the things
