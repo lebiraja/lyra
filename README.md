@@ -1,6 +1,6 @@
 # Lyra
 
-A fully local voice companion. Talk out loud in **English, Tamil or Tanglish** and get a voice back from **Lyra**, "the friend to share all the things". She greets you first, picks up your mood from voice and face, and remembers you across conversations. Nothing leaves the machine.
+A voice companion that runs on your own machine (v3 is fully local; the v4 proof of concept uses a cloud API for the brain LLM only, then swaps back to a local model, see [docs/v4/hybrid-poc.md](docs/v4/hybrid-poc.md)). Talk out loud in **English, Tamil or Tanglish** and get a voice back from **Lyra**, "the friend to share all the things". She greets you first, picks up your mood from voice and face, and remembers you across conversations. Nothing leaves the machine.
 
 > Naming: the repo folder is `lyra`, the persona is **Lyra**, and the docker services, network, volumes and Docker Hub images still use the older `clarity-*` names.
 

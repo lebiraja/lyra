@@ -1,9 +1,11 @@
 # Lyra v4: Master Plan
 
-**Status:** APPROVED PLAN (2026-11-10, rev 2026-11-24: Lyra rename, total-recall archive, user model, human-likeness), implementation not started · **Owner:** Lebi · **Checklist:** [checklist.md](checklist.md)
+**Status:** APPROVED PLAN (2026-11-10, rev 2026-11-24: Lyra rename, total-recall archive, user model, human-likeness; rev 2026-12-04: hybrid POC with an API brain, D-49…D-53), implementation not started · **Owner:** Lebi · **Checklist:** [checklist.md](checklist.md)
 **Supersedes the decision content of** [architecture.md](architecture.md) and [roadmap.md](roadmap.md). Those stay as background and rationale; where they differ, **this file wins**.
-**Companion specs (as binding as this file, for their area):** [user-model.md](user-model.md) (archive + user model, D-42/D-43/D-48) · [persona.md](persona.md) (Lyra's personality and human behaviours, D-44…D-47) · [rename-lyra.md](rename-lyra.md) (D-41) · [ui-redesign.md](ui-redesign.md)
+**Companion specs (as binding as this file, for their area):** [user-model.md](user-model.md) (archive + user model, D-42/D-43/D-48) · [persona.md](persona.md) (Lyra's personality and human behaviours, D-44…D-47) · [rename-lyra.md](rename-lyra.md) (D-41) · **[hybrid-poc.md](hybrid-poc.md) (D-49…D-53: API brain for the POC, everything else local; wins over this file for the POC until gate G11)** · [ui-redesign.md](ui-redesign.md)
 **Evidence:** [audit](../research/2026-11-current-state-audit.md) · [model landscape](../research/2026-11-model-landscape.md) · [similar projects](../research/2026-11-similar-projects.md) · [reference repos](../research/2026-11-reference-repos.md) · [human-likeness](../research/2026-11-human-likeness.md) · [user modelling](../research/2026-11-user-modelling-memory.md)
+
+> **POC mode (D-49):** until gate G11 the brain is an API and hear/see run on local models; Gemma 4 E4B (Profile A) becomes a swap-back candidate. Sections 3, 4, 6.3, 6.4, 15, 16, 18, 20 and 21 carry **POC** notes; the full POC design is in [hybrid-poc.md](hybrid-poc.md).
 
 > **Name:** the product, persona and voice are **Lyra** (D-41, formerly Medusa/Clarity). Code identifiers still say `medusa`/`clarity` until the P0 rename PR ([rename-lyra.md](rename-lyra.md)).
 
@@ -16,7 +18,7 @@ Conventions:
 
 ## 1. Goal, success criteria, non-goals
 
-**Goal:** Lyra is a friend who lives on Lebi's laptop. She **hears** (words and tone), **sees** (face, expression, posture, activity via the webcam), **remembers everything** (every conversation verbatim, plus the facts, people, events, routines, moods and style she learns from them, all searchable and editable by him), **understands him** (a layered user model rebuilt nightly by reflection), and **talks back fast and like a person** in English, Tamil or Tanglish, mirroring him, in **one consistent Indian female voice**. Everything runs and is stored on one laptop (RTX 4050 6 GB) with no cloud at runtime.
+**Goal:** Lyra is a friend who lives on Lebi's laptop. She **hears** (words and tone), **sees** (face, expression, posture, activity via the webcam), **remembers everything** (every conversation verbatim, plus the facts, people, events, routines, moods and style she learns from them, all searchable and editable by him), **understands him** (a layered user model rebuilt nightly by reflection), and **talks back fast and like a person** in English, Tamil or Tanglish, mirroring him, in **one consistent Indian female voice**. Everything runs and is stored on one laptop (RTX 4050 6 GB) with no cloud at runtime. **POC exception (D-49):** the brain LLM alone runs through an API until it is swapped for a local model (gate G11); hearing, seeing, voice, emotion, embeddings and storage stay local.
 
 **v4.0 is done when all of these hold** (measured at gate G7, §20):
 
@@ -85,11 +87,20 @@ Full text is in `DECISIONS.md`.
 - **D-47** one voice only: no backup voice by default; outage lines pre-rendered in Lyra's voice; text fallback
 - **D-48** raw audio archive is opt-in (`ARCHIVE_AUDIO=false` by default); never pixels
 
+**Revision 2026-12-04 (D-49…D-53), from Lebi's "hybrid POC" request:**
+- **D-49** the brain is an API during the POC, behind a `BrainClient` interface; the end state is still fully local
+- **D-50** hear and see move local: Whisper + IndicConformer for ASR (`transcript_first`), a small local VLM for scene text; the brain gets text only
+- **D-51** egress rules: one outbound path, text and labels only, egress log, kill switch, memory-job switch, spend cap
+- **D-52** swap-back plan and gate G11 (local brain ≥ 90% of the API baseline)
+- **D-53** POC targets (S1 median ≤ 1.8 s [est]; S8 replaced by the egress rules)
+
 ---
 
 ## 3. Hardware budget
 
 Measured host: RTX 4050 Laptop **6141 MiB** (sm_89), i7-13650HX **14C/20T**, **15 GiB RAM**, CachyOS. Per D-18 Lyra owns the GPU, and `make preflight` refuses to start if another process holds more than 300 MiB of VRAM (override: `FORCE=1`).
+
+> **POC (D-49):** with the API brain, the resident GPU set is Whisper + Indic-Mio + a small VLM, about 3.6–4.4 GB [est] ([hybrid-poc.md](hybrid-poc.md) §3.1). The tables below are the **local end state** (Profile A) the swap-back is measured against.
 
 ### 3.1 VRAM, Profile A (primary)
 | Item | Est. | Notes |
@@ -148,6 +159,9 @@ Set via ORT/torch `intra_op` settings.
 | Scene / activity | the brain, on a keyframe (slot 1) | llama.cpp | GPU (shared) | — | G1 | SmolVLM2-256M captioner on CPU (Vocalis pattern) |
 | Embeddings | `google/embeddinggemma-300m` | sentence-transformers | CPU | Gemma terms | G4 | `Qwen/Qwen3-Embedding-0.6B` |
 | Degraded TTS (**opt-in only**, D-47) | Kokoro-82M v1.0 ONNX `af_heart` + Piper `ta_IN-Valluvar-medium` (existing), used only with `TTS_FALLBACK=kokoro_piper`; the default fallback is Lyra's pre-rendered lines + on-screen text | onnxruntime | CPU | Apache-2.0 / MIT | — | — |
+
+### 4.1a Profile H (POC, D-49/D-50)
+Brain = API (`BrainClient`); ASR = Profile B's hear stage (Whisper turbo + IndicConformer); scene = local SmolVLM2; everything else as Profile A. See [hybrid-poc.md](hybrid-poc.md) §3. Profile A stays the primary local target for the swap-back (G11).
 
 ### 4.2 Profile B (adopted only if G1 or G2 fails for E4B)
 | Role | Artifact | Device |
@@ -269,6 +283,8 @@ docker compose up
 6. If fresh, the initiative "arrival" slot is published → reviewer → greeting (§12) in the last-used language (from the profile), using memory.
 
 ### 6.3 Voice turn (reflex)
+> **POC (D-50):** the brain takes text, so (a) slot 0 audio and (b) parallel hear do not exist; hear is `transcript_first` through the local ASR, and emotion2vec+ runs in parallel with it. See [hybrid-poc.md](hybrid-poc.md) §4.1.
+
 ```
 mic 16k int16 (0x01 frames, ~64 ms)
   │  echo guard: drop while busy/tail (half-duplex, D-35)
@@ -296,6 +312,8 @@ assistant_done → EventWriter(trace) → end_busy() (echo tail) → state{liste
 - **History rule:** only the *current* user turn carries audio. Once (b) finishes, the stored history message is the transcript, so the prefix stays text and cacheable. If (b) fails, the history stores `"[voice message, transcript unavailable]"` plus the reply, and the memory extractor skips the turn.
 
 ### 6.4 Think and look turns (D-26)
+> **POC (D-50):** `[think]` selects the larger model tier / extended thinking of the API; `[look]` sends the keyframe to the **local VLM**, and only its text answer goes into `<now>`. See [hybrid-poc.md](hybrid-poc.md) §4.2.
+
 - **`[think]`:**
   1. Cancel the current stream at the tag.
   2. Enqueue the pre-synthesised ack (`ack_think_{en,ta,mix}`, §16.3). Audio plays in ≤ 0.8 s.
@@ -634,7 +652,7 @@ All responses are JSON and errors use `{error:{code, message}}`.
 ## 15. Configuration (new or changed env; `.env.example` updated in each phase PR)
 | Var | Default | Meaning |
 |---|---|---|
-| `PROFILE` | `A` | `A` = E4B native audio, `B` = Qwen3.5 + Whisper/IndicConformer |
+| `PROFILE` | `A` | `A` = E4B native audio, `B` = Qwen3.5 + Whisper/IndicConformer, `H` = POC hybrid (API brain), default `H` until G11 |
 | `HEAR_MODE` | `parallel` | `parallel` \| `transcript_first` |
 | `LLM_BASE_URL` | `http://llm:8080/v1` | |
 | `LLM_SLOT_CONVO` / `LLM_SLOT_UTIL` | `0` / `1` | llama.cpp `id_slot` pinning |
@@ -662,6 +680,8 @@ All responses are JSON and errors use `{error:{code, message}}`.
 
 Added by the 2026-11-24 revision: `TTS_FALLBACK` (`text` \| `kokoro_piper`, default `text`, D-47) · `BACKCHANNEL_LEVEL` (`off`, spoken only after G8, persona.md §5.3) · `RELATIONSHIP_LEVEL_PIN` (empty = computed) · `ARCHIVE_AUDIO`, `ARCHIVE_AUDIO_DAYS`, `REFLECTION_HOUR`, `REFLECTION_IMPORTANCE_TRIGGER`, `OPEN_LOOP_MAX_FOLLOWUPS`, `ARCHIVE_RETRIEVAL` (user-model.md §9) · `DB_PATH` default becomes `data/lyra.db` (rename-lyra.md).
 
+Added by the 2026-12-04 revision (POC): `BRAIN_PROVIDER`, `BRAIN_API_KEY`, `BRAIN_BASE_URL`, `BRAIN_MODEL_REPLY/THINK/UTIL`, `BRAIN_ENABLED`, `BRAIN_FALLBACK`, `BRAIN_DAILY_USD_CAP`, `BRAIN_TTFT_TIMEOUT_S`, `MEMORY_JOBS_BRAIN`, `GLANCE_PROVIDER` (table in [hybrid-poc.md](hybrid-poc.md) §8). `LLM_*` become the `local_llama` provider's settings. `HEAR_MODE` is `transcript_first` under Profile H.
+
 Removed: `STT_*` (Profile A), `EMOTION_FER_*`, `PIPER_TAMIL_ENABLED` (Piper only exists behind `TTS_FALLBACK=kokoro_piper`), `MEMORY_HYBRID_RETRIEVAL`.
 
 ---
@@ -679,6 +699,8 @@ Removed: `STT_*` (Profile A), `EMOTION_FER_*`, `PIPER_TAMIL_ENABLED` (Piper only
   - WS send buffer (drop `perception`/`scene`/`trace` first, never `0x02` audio)
 
 ### 16.2 Failure matrix
+> **POC:** under Profile H, "LLM" in E10–E14 means the API brain, E8 means the ASR, and rows **E33–E36** (network, auth/rate/spend cap, stall, refusal) are added in [hybrid-poc.md](hybrid-poc.md) §9.
+
 | # | Component / failure | Detection | Response | User sees | Recovery |
 |---|---|---|---|---|---|
 | E1 | Mic permission denied | `getUserMedia` reject | text mode | "Mic blocked; type instead" | retry button |
@@ -737,7 +759,7 @@ They are stored on disk in `data/voice_cache/<line>_<lang>.pcm`, so they exist e
 
 ## 18. Privacy and safety
 - Camera is **off by default** (`CAMERA_DEFAULT=off`). There is an always-visible camera dot and a hard toggle. When off, the browser stops the track: no frames, percepts or keyframes.
-- **Everything stays on the laptop (D-42).** Every conversation is archived verbatim with its signals, forever, in `data/lyra.db`. Nothing is sent anywhere.
+- **Everything stays on the laptop (D-42).** Every conversation is archived verbatim with its signals, forever, in `data/lyra.db`. Nothing is sent anywhere. **POC exception (D-49, D-51):** while the brain is an API, request text (persona, profile, recent history, `<now>`, retrieved memory snippets, the transcript) and the batch memory jobs' text go to the provider. Audio, pixels, keyframes, embeddings and the database file never do. Egress rules, egress log and kill switch: [hybrid-poc.md](hybrid-poc.md) §7.
 - **No pixels persisted, ever.** Keyframes are discarded after the glance; only the SceneNote **text** is kept (`observations`).
 - **Audio only if Lebi opts in (D-48).** With `ARCHIVE_AUDIO=false` (default), audio lives in RAM for the turn only and history keeps the transcript. With it on, user utterances are stored as Opus under `data/audio/` with a retention window.
   - S8 test: scan the data volume, `logs/` and `neo4j-data` for JPEG/RIFF/PCM/Opus signatures after a session: none with the toggle off; with it on, only under `data/audio/`.
@@ -799,7 +821,13 @@ The rule from CLAUDE.md holds: each bug fix gets a failing-first regression test
 | G7 | P9 | traces from the soak + 50 reflex/10 think/10 look turns; both hear modes | S1, S2, S6 | tune (§3.1 ladder, segmentation); hear mode switch |
 | G8 | P9 | 10 min of speech over speakers with and without AEC | ≥ 95% echo suppressed, ≤ 1 false barge-in / 10 min | stay half-duplex |
 | G9 | P5 | Chrome performance trace | face ≥ 15 fps, main thread < 8 ms/frame | pose off, face 10 fps |
+| G0h | P2H | `nvidia-smi` and `free` with Profile H running (Whisper + Indic-Mio + VLM) | ≤ 4.6 GB VRAM, RAM headroom ≥ 2 GB; S1 (POC) baseline recorded | smaller VLM / ASR |
+| G1h | P2H/P5 | local VLM on the vision set and glance timing | vision ≥ 80%, glance ≤ 1.5 s, never claims an absent object | glance less often; larger VLM within budget |
+| G2h | P2H | refs vs the POC ASR (Whisper + IndicConformer), same metrics as G2 | EN WER ≤ 10%, TA CER ≤ 15%, code-mix fidelity ≥ 85% | other Indic ASR |
 | G10 | P7, re-run P9 | "feels like a friend": friend rubric on 60 scripts, opener diversity, follow-up precision, fabricated memory, boundary and narration checks, Lebi's weekly 1–5 (persona.md §8) | rubric mean ≥ 4.0; diversity ≥ 0.7; follow-up precision ≥ 90%; 0 fabrications, 0 boundary violations, 0 narrations; weekly ≥ 4 for 3 weeks | tune prompt and style rules → test Profile B brain on G10 |
+| G11 | PS | dialog set, recall probes and G10 rubric on the candidate local brain vs the API baseline (hybrid-poc.md §6) | rubric mean ≥ 90% of the API baseline, S1 at the v4.0 target, VRAM ≤ 5.9 GB, G10 passes | next candidate; stay on the API and record why |
+
+In POC mode G1 and G2 are replaced by G1h and G2h; the original G1 and G2 run in phase PS if Profile A (E4B) is a swap candidate.
 
 ---
 
@@ -820,14 +848,22 @@ Each phase is one or more issues → `fix/…`, `feat/…` or `refactor/…` bra
 | **P8 UI v4 "Marginalia"** | voice line canvas (+ backchannel nod), synced phrase, margin notes (see/remember), status rail, Notebook drawer (About you, People, Timeline, Conversations search, Patterns, Open threads, Lyra, Settings; user-model.md §6), weekly rating prompt, dev HUD, Tamil fonts, arrival screen, shadcn base, protocol v4 client (Zod generated), playback stamps | Playwright e2e green; reduced-motion OK; mobile layout OK |
 | **P9 Polish + release** | AEC (WebRTC APM, browser-stamped clocks) behind `AEC_ENABLED`; latency tuning; soak; docs; `v4.0.0` (backend, frontend, protocol 4) | G7 (S1–S8) pass; G8 pass or documented as half-duplex; VERSIONS/STATUS/HANDOVER updated |
 
-**Order:** P0 → P1 → P2 → P3 → P4 → (P5 ∥ P6) → P7 → P8 → P9. P8's scaffold can start after P2 lands protocol v4.
+| **P2H Brain interface + local hear/see (POC)** | `BrainClient` with `anthropic`, `openai_compat` and `local_llama` providers, capability flags, deadlines, breaker, spend cap, egress log + egress tests; `HearStage` = Whisper + IndicConformer (`transcript_first`); `GlanceStage` = local VLM; control-tag parser; fake brain; `llm` moves behind `--profile local-brain`; `.env.example` + compose for Profile H. Replaces P2's E4B work for the POC | G0h, G1h, G2h pass; S1 (POC) baseline recorded; egress tests green; kill-switch test |
+| **P9H POC soak** | 30-min soak on Profile H; dialog set, recall probes and G10 rubric recorded as the **API baseline** | S1 (POC), S2, S6, S7 pass; baseline report in `docs/benchmarks/` |
+| **PS Swap-back** | run the candidates of hybrid-poc.md §6 against the baseline; Profile A candidate re-runs G1/G2 | **G11** pass → `BRAIN_PROVIDER=local_llama` is the default and P9 can release; or a DECISIONS entry on why not |
+
+**Order:** P0 → P1 → **P2H** → P3 → P4 → (P5 ∥ P6) → P7 → P8 → **P9H** → **PS** → P9. P2's E4B parts (§4.1, G1, G2) move to PS. P8's scaffold can start after P2H lands protocol v4. v4.0.0 is released only after PS (or after a DECISIONS entry that ships the API brain).
 
 ---
 
 ## 22. Risk register
 | Risk | L | I | Mitigation / trigger |
 |---|---|---|---|
-| E4B Tamil ASR or dialog weak | M | H | G1/G2 → Profile B (pre-built `HearStage`) |
+| E4B Tamil ASR or dialog weak | M | H | G1/G2 → Profile B (pre-built `HearStage`); in POC mode the ASR is already local, so this is a swap-back risk |
+| Words and archive text go to an API provider during the POC (D-49) | H | H | egress rules (hybrid-poc.md §7): single egress point, egress log, kill switch, memory-job switch, spend cap, provider no-training terms; short POC window |
+| API latency or outage hurts the voice loop | M | M | breakers, canned lines, `BRAIN_FALLBACK=local`; S1 relaxed for the POC |
+| The POC becomes the product | M | M | phase PS + gate G11 on the checklist; API stays opt-in afterwards |
+| Local brain fails to match the API baseline | M | M | candidate list (Gemma 4 E4B → Qwen3.5-4B → Qwen3-4B); staying on the API is a recorded, valid outcome |
 | Indic-Mio Tanglish reads English badly | M | M | script-boundary split, same voice (§8); else Svara |
 | Profile A exceeds 5.9 GB | M | H | over-budget ladder (§3.1), measured at G0 before building on it |
 | llama.cpp Gemma 4 audio regressions across builds | M | M | pin the image build; contract test on the `input_audio` request |

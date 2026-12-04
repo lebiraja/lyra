@@ -17,7 +17,7 @@ Lyra keeps **everything Lebi shares with her, forever, on his machine**:
 She uses it to know him the way a close friend does: his people, routines, moods, plans, the way he talks, the jokes they share, what he hasn't finished telling her. He can **see, search, correct, export and erase** all of it.
 
 **Non-negotiables:**
-- **Fully local.** No network after model download. Nothing leaves the laptop.
+- **Fully local at rest.** The archive, signals, knowledge and indexes live only on the laptop. **POC exception (D-49):** while the brain is an API, prompts and the batch memory jobs send *text* to the provider under the egress rules in [hybrid-poc.md](hybrid-poc.md) §7; audio, pixels and the database never leave. `MEMORY_JOBS_BRAIN=off` keeps the archive from being sent out in batches.
 - **No pixels, ever.** Camera frames are discarded after inference (S8).
 - **Raw audio only if Lebi turns it on** (§2.3).
 - **Lossless:** the archive is the source of truth. Everything derived can be rebuilt from it.

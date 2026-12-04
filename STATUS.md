@@ -4,6 +4,17 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-04 — docs: hybrid POC (API brain, everything else local)
+
+**Type:** decision / plan
+**What:** Lebi asked for a hybrid approach: the brain LLM through an API for the POC and pipeline build, with ASR, voice, emotion and face fully local, then a swap to a local model once the pipeline is built and tested. Decisions D-49…D-53.
+- **New spec:** `docs/v4/hybrid-poc.md` (data flow, Profile H, flow changes, POC targets, swap-back plan and gate G11, egress rules, config, failure rows E33–E36, risks).
+- **Updated:** `plan.md` (POC notes, Profile H, gates G0h/G1h/G2h/G11, phases P2H/P9H/PS, risks, config), `checklist.md`, `DECISIONS.md`, `BLOCKERS.md` (B-6, B-7), `user-model.md`, `HANDOVER.md`, `CLAUDE.md`, `README.md`, docs index.
+- **Honest cost:** his words, and over time archive text, go to the API provider during the POC; mitigated by the egress rules.
+
+**Next:** P0 (rename + hygiene), then P2H.
+**Blockers:** B-6 provider + key + spend cap; B-7 memory-job egress default.
+
 ## 2026-11-24 — chore: Apache 2.0 license
 
 **Type:** config / legal
