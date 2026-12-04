@@ -36,7 +36,8 @@ CREATE TRIGGER messages_memory_ai AFTER INSERT ON messages BEGIN
     INSERT INTO memory_items (kind, ref_id, text, lang, occurred_at, created_at)
     VALUES ('turn', new.id, new.content, new.lang, new.created_at, new.created_at);
 END;
-CREATE TRIGGER messages_memory_au AFTER UPDATE OF content ON messages BEGIN
+CREATE TRIGGER messages_memory_au AFTER UPDATE OF content ON messages
+WHEN new.content IS NOT old.content BEGIN
     UPDATE memory_items SET text = new.content WHERE kind = 'turn' AND ref_id = new.id;
 END;
 

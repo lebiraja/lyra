@@ -98,3 +98,35 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+# --- memory ---
+from typing import Literal  # noqa: E402
+
+
+class MemorySettings(BaseSettings):
+    """Memory v4 knobs (plan 15, user-model 9, hybrid-poc 7). A separate class so the memory
+    track never edits `Settings`."""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    ARCHIVE_AUDIO: bool = False  # D-48: raw audio is opt-in
+    ARCHIVE_AUDIO_DAYS: int = 365  # 0 = forever
+    ARCHIVE_AUDIO_DIR: Path = BASE_DIR / "data" / "audio"
+    ARCHIVE_RETRIEVAL: bool = True  # archive turns as dated quotes in per-turn retrieval
+
+    MEMORY_JOBS_BRAIN: Literal["api", "local", "off"] = "api"  # off: never call an LLM for memory
+    MEMORY_IDLE_S: float = 20.0
+    REFLECTION_HOUR: int = 4
+    REFLECTION_IMPORTANCE_TRIGGER: int = 50
+    OPEN_LOOP_MAX_FOLLOWUPS: int = 2
+
+    EMBEDDING_MODEL: str = "google/embeddinggemma-300m"
+    EMBEDDING_DIM: int = 768
+    MEMORY_RETRIEVAL_DEADLINE_MS: int = 150
+    MEMORY_RETRIEVAL_BUDGET_TOKENS: int = 180
+    MEMORY_DECAY_TAU_DAYS: float = 60.0
+    PROFILE_MAX_TOKENS: int = 300
+
+
+memory_settings = MemorySettings()

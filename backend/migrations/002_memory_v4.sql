@@ -144,7 +144,8 @@ END;
 CREATE TRIGGER memory_items_ad AFTER DELETE ON memory_items BEGIN
     INSERT INTO fts_memory(fts_memory, rowid, text) VALUES ('delete', old.id, old.text);
 END;
-CREATE TRIGGER memory_items_au AFTER UPDATE OF text ON memory_items BEGIN
+CREATE TRIGGER memory_items_au AFTER UPDATE OF text ON memory_items
+WHEN new.text IS NOT old.text BEGIN
     INSERT INTO fts_memory(fts_memory, rowid, text) VALUES ('delete', old.id, old.text);
     INSERT INTO fts_memory(rowid, text) VALUES (new.id, new.text);
     DELETE FROM memory_vectors WHERE item_id = old.id;
