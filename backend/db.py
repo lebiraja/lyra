@@ -1,5 +1,8 @@
-"""SQLite persistence for sessions, events, and transitional memory artifacts."""
+"""SQLite persistence for sessions, events, and transitional memory artifacts.
 
+The schema lives in `backend/migrations/` and is applied by `backend.memory.migrate`."""
+
+import asyncio
 import json
 import uuid
 from datetime import datetime, timezone
@@ -8,70 +11,7 @@ from typing import Any
 
 import aiosqlite
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL DEFAULT 'New conversation',
-    persona TEXT NOT NULL DEFAULT 'lyra',
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-    content TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
-
-CREATE TABLE IF NOT EXISTS conversation_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    event_type TEXT NOT NULL,
-    role TEXT CHECK (role IN ('user', 'assistant')),
-    content TEXT,
-    message_type TEXT,
-    language TEXT,
-    emotion_label TEXT,
-    emotion_confidence REAL,
-    metadata_json TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_conversation_events_session
-    ON conversation_events(session_id, id);
-
-CREATE TABLE IF NOT EXISTS memory_artifacts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
-    artifact_type TEXT NOT NULL,
-    content TEXT NOT NULL,
-    canonical_key TEXT,
-    confidence REAL NOT NULL DEFAULT 0.5,
-    provenance_event_id INTEGER REFERENCES conversation_events(id) ON DELETE SET NULL,
-    metadata_json TEXT,
-    valid_from TEXT NOT NULL,
-    valid_to TEXT,
-    status TEXT NOT NULL DEFAULT 'active',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_session
-    ON memory_artifacts(session_id, id);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_key
-    ON memory_artifacts(canonical_key, id);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_status
-    ON memory_artifacts(status, valid_to);
-
--- Rolling per-conversation summaries for personas with cross-session memory (Lyra).
-CREATE TABLE IF NOT EXISTS memories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    persona TEXT NOT NULL,
-    session_id TEXT,
-    summary TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_memories_persona ON memories(persona, id);
-"""
+from backend.memory.migrate import migrate
 
 
 def _now() -> str:
@@ -84,37 +24,10 @@ class Database:
         self._db: aiosqlite.Connection | None = None
 
     async def connect(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(migrate, self.path)
         self._db = await aiosqlite.connect(self.path)
         self._db.row_factory = aiosqlite.Row
         await self._db.execute("PRAGMA foreign_keys = ON")
-        await self._db.executescript(_SCHEMA)
-        await self._migrate()
-        await self._db.commit()
-
-    async def _migrate(self) -> None:
-        """Add columns introduced after the first release to pre-existing DBs."""
-        cur = await self._db.execute("PRAGMA table_info(sessions)")
-        columns = {row["name"] for row in await cur.fetchall()}
-        if "persona" not in columns:
-            await self._db.execute(
-                "ALTER TABLE sessions ADD COLUMN persona TEXT NOT NULL DEFAULT 'lyra'"
-            )
-
-        cur = await self._db.execute("PRAGMA table_info(conversation_events)")
-        event_columns = {row["name"] for row in await cur.fetchall()}
-        event_additions = {
-            "message_type": "TEXT",
-            "language": "TEXT",
-            "emotion_label": "TEXT",
-            "emotion_confidence": "REAL",
-            "metadata_json": "TEXT",
-        }
-        for name, sql_type in event_additions.items():
-            if name not in event_columns:
-                await self._db.execute(
-                    f"ALTER TABLE conversation_events ADD COLUMN {name} {sql_type}"
-                )
 
     async def record_event(
         self,
