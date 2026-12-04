@@ -39,3 +39,9 @@ def lexical_score(query: str, candidate: str) -> float:
     q_norm = math.sqrt(sum(value * value for value in q.values()))
     c_norm = math.sqrt(sum(value * value for value in c.values()))
     return dot / (q_norm * c_norm)
+
+
+def estimate_tokens(text: str) -> int:
+    """Rough token count: ~4 chars/token for Latin, ~1.5 for Tamil and other non-ASCII scripts."""
+    ascii_chars = sum(1 for ch in text if ord(ch) < 128)
+    return math.ceil(ascii_chars / 4 + (len(text) - ascii_chars) / 1.5)
