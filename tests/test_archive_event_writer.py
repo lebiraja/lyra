@@ -1,6 +1,5 @@
 """EventWriter: bounded batched queue, retries, hold-in-RAM, overflow policy (E29)."""
 
-import pytest
 
 from backend.memory.archive import ArchiveWriter, EventWrite, MessageWrite
 from backend.memory.event_writer import EventWriter
