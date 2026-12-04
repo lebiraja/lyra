@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
-import type { Session } from '@/types/protocol';
+import { Drawer } from '@/components/ui/Drawer';
+import { api, tryRequest, type Session } from '@/lib/api';
 
 interface SessionDrawerProps {
   open: boolean;
   onClose: () => void;
   currentSessionId: string | null;
-  onSelect: (sessionId: string, persona?: string) => void;
+  onSelect: (sessionId: string) => void;
   onNewConversation: () => void;
 }
 
@@ -21,7 +21,7 @@ export function SessionDrawer({
 
   useEffect(() => {
     if (open) {
-      api.listSessions().then(setSessions).catch(() => setSessions([]));
+      void tryRequest(() => api.listSessions(), []).then((res) => setSessions(res.data));
     }
   }, [open]);
 
@@ -32,76 +32,50 @@ export function SessionDrawer({
   };
 
   return (
-    <>
-      {open && (
-        <button
-          aria-label="Close conversations"
-          className="fixed inset-0 z-20 bg-black/50"
-          onClick={onClose}
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-30 w-72 transform border-r border-room-line bg-room-soft transition-transform duration-200 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+    <Drawer open={open} onClose={onClose} side="left" title="conversations">
+      <button
+        type="button"
+        onClick={() => {
+          onNewConversation();
+          onClose();
+        }}
+        className="mb-3 w-full rounded border border-room-line px-3 py-2 text-left text-sm text-ember hover:bg-room"
       >
-        <div className="flex h-full flex-col p-4">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm tracking-widest text-ink-dim uppercase">Conversations</h2>
+        + new conversation
+      </button>
+
+      <div className="space-y-1">
+        {sessions.map((session) => (
+          <div
+            key={session.id}
+            className={`group flex items-center gap-2 rounded px-3 py-2 ${
+              session.id === currentSessionId ? 'bg-room' : 'hover:bg-room'
+            }`}
+          >
             <button
-              onClick={onClose}
-              className="text-ink-faint hover:text-ink"
-              aria-label="Close"
+              type="button"
+              className="flex-1 truncate text-left hover:text-ink"
+              onClick={() => {
+                onSelect(session.id);
+                onClose();
+              }}
             >
-              ✕
+              <span className="block truncate text-sm text-ink-dim">{session.title}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDelete(session.id)}
+              className="hidden text-xs text-ink-faint hover:text-ember group-hover:block"
+              aria-label={`Delete ${session.title}`}
+            >
+              del
             </button>
           </div>
-
-          <button
-            onClick={() => {
-              onNewConversation();
-              onClose();
-            }}
-            className="mb-3 rounded border border-room-line px-3 py-2 text-left text-sm text-ember hover:bg-room"
-          >
-            + New conversation
-          </button>
-
-          <div className="flex-1 space-y-1 overflow-y-auto">
-            {sessions.map((session) => (
-              <div
-                key={session.id}
-                className={`group flex items-center gap-2 rounded px-3 py-2 ${
-                  session.id === currentSessionId ? 'bg-room' : 'hover:bg-room'
-                }`}
-              >
-                <button
-                  className="flex-1 truncate text-left hover:text-ink"
-                  onClick={() => {
-                    onSelect(session.id, session.persona);
-                    onClose();
-                  }}
-                >
-                  <span className="block truncate text-sm text-ink-dim">{session.title}</span>
-                  {session.persona && (
-                    <span className="text-xs text-ink-faint">{session.persona}</span>
-                  )}
-                </button>
-                <button
-                  onClick={() => void handleDelete(session.id)}
-                  className="hidden text-xs text-ink-faint hover:text-ember group-hover:block"
-                  aria-label={`Delete ${session.title}`}
-                >
-                  del
-                </button>
-              </div>
-            ))}
-            {sessions.length === 0 && (
-              <p className="px-3 py-2 text-sm text-ink-faint">Nothing yet.</p>
-            )}
-          </div>
-        </div>
-      </aside>
-    </>
+        ))}
+        {sessions.length === 0 && (
+          <p className="px-3 py-2 text-sm text-ink-faint">nothing yet.</p>
+        )}
+      </div>
+    </Drawer>
   );
 }
