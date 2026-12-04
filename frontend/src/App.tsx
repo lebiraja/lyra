@@ -1,176 +1,237 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useConversation, type ChatLine } from '@/hooks/useConversation';
-import { useMicStream } from '@/hooks/useMicStream';
-import { usePlayback } from '@/hooks/usePlayback';
-import { PersonaPicker } from '@/components/PersonaPicker';
+import { ArrivalScreen } from '@/components/ArrivalScreen';
+import { DevHud } from '@/components/DevHud';
+import { LeftMargin, RightMargin } from '@/components/MarginNotes';
+import { NotebookDrawer } from '@/components/NotebookDrawer';
 import { SessionDrawer } from '@/components/SessionDrawer';
-import { Waveform } from '@/components/Waveform';
+import { SpokenPhrase } from '@/components/SpokenPhrase';
+import { StatusRail } from '@/components/StatusRail';
+import { VoiceLineCanvas } from '@/components/VoiceLineCanvas';
+import { useConversation } from '@/hooks/useConversation';
+import { useKeyframe } from '@/hooks/useKeyframe';
+import { useMicStream } from '@/hooks/useMicStream';
+import { usePerception } from '@/hooks/usePerception';
+import { usePlayback } from '@/hooks/usePlayback';
+import type { LangPin, RequestKeyframeMessage } from '@/types/protocol.gen';
 
-const STATE_LABEL: Record<string, string> = {
-  idle: 'offline',
-  connecting: 'waking up',
-  listening: 'listening',
-  transcribing: 'listening',
-  generating: 'thinking',
-  speaking: 'speaking',
-};
+const LANG_CYCLE: readonly LangPin[] = ['auto', 'en', 'ta'];
 
-export default function App() {
-  const [began, setBegan] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const scrollRef = useRef<HTMLDivElement>(null);
+export function App() {
+  const [started, setStarted] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [notebookOpen, setNotebookOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [devHudOpen, setDevHudOpen] = useState(false);
+  const [dismissedSeeNotes, setDismissedSeeNotes] = useState<Set<string>>(() => new Set());
 
-  const playback = usePlayback();
-  const conversation = useConversation({
-    onAudio: playback.enqueue,
-    onInterrupted: playback.flush,
-  });
-  const mic = useMicStream(conversation.sendAudio, conversation.sendVideoFrame);
+  const sendPlaybackRef = useRef<(stamp: { turn_id: string; chunk_seq: number; started_at: number; ended_at: number | null }) => void>(() => {});
+  const playback = usePlayback((stamp) => sendPlaybackRef.current(stamp));
 
-  const begin = useCallback(
-    async (personaId: string) => {
-      setBegan(true);
-      conversation.start(personaId);
-      await mic.start();
+  const requestKeyframeRef = useRef<(req: RequestKeyframeMessage) => Promise<void>>(async () => {});
+
+  const conv = useConversation({
+    onAudio: (pcm, meta) => {
+      playback.enqueue(pcm, { turnId: meta.turnId, chunkSeq: meta.chunkSeq });
     },
-    [conversation, mic]
+    onInterrupted: () => {
+      playback.flush();
+    },
+    onRequestKeyframe: (req) => {
+      void requestKeyframeRef.current(req);
+    },
+  });
+
+  sendPlaybackRef.current = conv.sendPlayback;
+
+  const mic = useMicStream(conv.sendAudio);
+  const perception = usePerception({
+    onPercept: conv.sendPercept,
+    onCameraChange: conv.setCamera,
+  });
+
+  const keyframe = useKeyframe(perception.captureKeyframe, conv.sendKeyframe);
+  requestKeyframeRef.current = keyframe.handleRequestKeyframe;
+
+  // Toggle Dev HUD on `?` key when not typing in an input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        setDevHudOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleStart = useCallback(
+    async ({ camera }: { camera: boolean }) => {
+      setStarted(true);
+      await mic.start();
+      let camReady = false;
+      if (camera) {
+        camReady = await perception.setCamera(true);
+      }
+      conv.connect({ camera: camReady });
+    },
+    [conv, mic, perception]
   );
 
-  // Keep the latest words in view
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [conversation.lines, conversation.streaming]);
+  const handleCycleLang = useCallback(() => {
+    const idx = LANG_CYCLE.indexOf(conv.langPin);
+    const next = LANG_CYCLE[(idx + 1) % LANG_CYCLE.length];
+    conv.setLang(next);
+  }, [conv]);
 
-  const toggleMute = () => {
+  const handleToggleQuiet = useCallback(() => {
+    conv.setQuiet(conv.quietMinutes > 0 ? 0 : 15);
+  }, [conv]);
+
+  const handleToggleMute = useCallback(() => {
     const next = !playback.muted;
     playback.setMuted(next);
-    conversation.setMuted(next);
-  };
+    conv.setMuted(next);
+  }, [conv, playback]);
 
-  const submitDraft = () => {
-    if (!draft.trim()) return;
-    conversation.sendText(draft);
-    setDraft('');
-  };
+  const handleDismissSeeNote = useCallback((id: string) => {
+    setDismissedSeeNotes((prev) => new Set(prev).add(id));
+  }, []);
 
-  if (!began) {
-    return <PersonaPicker onBegin={(id) => void begin(id)} />;
-  }
-
-  const status = STATE_LABEL[conversation.state] ?? '';
-  const personaName = conversation.persona
-    ? conversation.persona.charAt(0).toUpperCase() + conversation.persona.slice(1)
-    : 'Lyra';
+  const statusBanner =
+    conv.banner ??
+    (conv.voiceDegradedReason ? 'voice resting, reading mode' : null) ??
+    mic.error ??
+    conv.error?.message ??
+    null;
 
   return (
-    <main className="mx-auto flex h-full max-w-2xl flex-col px-5">
-      {/* top bar — almost nothing */}
-      <header className="flex items-center justify-between py-4">
+    <div className="relative flex min-h-full flex-col bg-room text-ink">
+      <header className="flex items-center justify-between px-4 py-3 sm:px-6">
         <button
-          onClick={() => setDrawerOpen(true)}
-          className="text-sm text-ink-faint transition-colors hover:text-ink"
+          type="button"
+          onClick={() => setSessionsOpen(true)}
+          className="text-xs text-ink-dim hover:text-ink"
         >
           conversations
         </button>
-        <span className="font-serif text-sm text-ink-dim">{personaName}</span>
+
+        <span className="font-serif text-base text-ink-dim">Lyra</span>
+
         <button
-          onClick={toggleMute}
-          className={`text-sm transition-colors ${
-            playback.muted ? 'text-ember' : 'text-ink-faint hover:text-ink'
-          }`}
+          type="button"
+          onClick={() => setNotebookOpen(true)}
+          className="text-xs text-ink-dim hover:text-ink"
         >
-          {playback.muted ? 'voice off' : 'voice on'}
+          notebook
         </button>
       </header>
 
-      {/* the conversation */}
-      <div ref={scrollRef} className="flex-1 space-y-8 overflow-y-auto py-6">
-        {conversation.lines.length === 0 && !conversation.streaming && (
-          <p className="pt-24 text-center text-sm text-ink-faint">
-            {mic.isActive ? 'Just start talking.' : 'Type below to begin.'}
-          </p>
-        )}
+      {statusBanner && (
+        <div
+          role="status"
+          className="mx-auto mb-2 rounded border border-room-line bg-room-soft px-3 py-1 text-xs text-ember"
+        >
+          {statusBanner}
+        </div>
+      )}
 
-        {conversation.lines.map((line: ChatLine) =>
-          line.role === 'user' ? (
-            <p key={line.id} className="text-base leading-relaxed text-ink-dim">
-              <span className="text-ink-faint">— </span>
-              {line.content}
-            </p>
-          ) : (
-            <p key={line.id} className="font-serif text-lg leading-loose text-ink">
-              {line.content}
-            </p>
-          )
-        )}
-
-        {conversation.streaming && (
-          <p className="font-serif text-lg leading-loose text-ink">
-            {conversation.streaming}
-            <span className="animate-caret text-ember">▌</span>
-          </p>
-        )}
-      </div>
-
-      {/* the floor: waveform, state, input */}
-      <footer className="space-y-3 pb-6">
-        <Waveform
-          analyser={mic.analyser}
-          active={mic.isActive && (conversation.state === 'listening' || conversation.state === 'transcribing')}
-        />
-
-        <div className="flex flex-col items-center justify-center gap-1.5">
-          <div className="flex items-center gap-2 text-xs tracking-widest text-ink-faint uppercase">
-            <span
-              className={`inline-block h-1.5 w-1.5 rounded-full ${
-                conversation.state === 'speaking'
-                  ? 'animate-breathe bg-ember'
-                  : conversation.state === 'generating'
-                    ? 'animate-breathe bg-ink-dim'
-                    : conversation.state === 'listening' || conversation.state === 'transcribing'
-                      ? 'bg-ember'
-                      : 'bg-ink-faint'
-              }`}
-            />
-            {status}
-          </div>
-          {conversation.currentEmotion && (
-            <div className="text-[10px] tracking-wider text-ink-faint/80 lowercase italic animate-pulse">
-              user state: {conversation.currentEmotion.label} ({Math.round(conversation.currentEmotion.confidence * 100)}% confidence)
+      {!started ? (
+        <ArrivalScreen onStart={(opts) => void handleStart(opts)} />
+      ) : (
+        <>
+          <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-6 px-4 py-6 sm:px-6 md:grid-cols-[11rem_1fr_11rem]">
+            <div className="order-2 md:order-1">
+              <LeftMargin
+                perception={conv.serverPerception}
+                sceneNote={conv.sceneNote}
+                dismissedIds={dismissedSeeNotes}
+                onDismiss={handleDismissSeeNote}
+              />
             </div>
-          )}
-        </div>
 
-        {(mic.error ?? conversation.error) && (
-          <p className="text-center text-xs text-ember-soft">{mic.error ?? conversation.error}</p>
-        )}
+            <div className="order-1 flex flex-col items-center gap-8 md:order-2">
+              <SpokenPhrase
+                lines={conv.lines}
+                streaming={conv.streaming}
+                activeRoute={conv.activeRoute}
+                isSpeaking={playback.isPlaying || conv.state === 'speaking'}
+                transcriptOpen={transcriptOpen}
+                onToggleTranscript={() => setTranscriptOpen((v) => !v)}
+              />
 
-        <div className="flex items-center gap-3 border-t border-room-line pt-4">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submitDraft();
-            }}
-            placeholder="or type instead…"
-            className="flex-1 bg-transparent text-sm text-ink placeholder-ink-faint outline-none"
+              <div className="w-full max-w-xl">
+                <VoiceLineCanvas
+                  state={conv.state}
+                  micAnalyser={mic.analyser}
+                  ttsAnalyser={playback.analyser}
+                />
+              </div>
+            </div>
+
+            <div className="order-3">
+              <RightMargin
+                notes={conv.memoryNotes}
+                onOpenNotebook={() => setNotebookOpen(true)}
+              />
+            </div>
+          </main>
+
+          <StatusRail
+            cameraOn={perception.cameraOn}
+            cameraNotice={perception.notice}
+            stream={perception.stream}
+            lastShutterAt={keyframe.lastShutterAt}
+            onToggleCamera={() => void perception.toggleCamera()}
+            langPin={conv.langPin}
+            detectedLang={conv.detectedLang}
+            onCycleLang={handleCycleLang}
+            quietMinutes={conv.quietMinutes}
+            onToggleQuiet={handleToggleQuiet}
+            muted={playback.muted}
+            onToggleMute={handleToggleMute}
+            onSendText={conv.sendText}
+            forceTypeOpen={Boolean(mic.error)}
           />
-          {draft.trim() && (
-            <button onClick={submitDraft} className="text-sm text-ember hover:text-ink">
-              send
-            </button>
-          )}
-        </div>
-      </footer>
+        </>
+      )}
 
       <SessionDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        currentSessionId={conversation.sessionId}
-        onSelect={(id, p) => void conversation.switchSession(id, p)}
-        onNewConversation={() => setBegan(false)}
+        open={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+        currentSessionId={conv.sessionId}
+        onSelect={(id) => {
+          setStarted(true);
+          void conv.switchSession(id);
+        }}
+        onNewConversation={() => {
+          setStarted(true);
+          void conv.switchSession(null);
+        }}
       />
-    </main>
+
+      <NotebookDrawer open={notebookOpen} onClose={() => setNotebookOpen(false)} />
+
+      <DevHud
+        open={devHudOpen}
+        onClose={() => setDevHudOpen(false)}
+        connectionStatus={conv.connectionStatus}
+        sessionId={conv.sessionId}
+        profileVersion={conv.profileVersion}
+        activeRoute={conv.activeRoute}
+        rttMs={conv.rttMs}
+        traces={conv.traces}
+        latestPercept={perception.latestPercept}
+        workerRestarts={perception.restarts}
+      />
+    </div>
   );
 }
+
+export default App;

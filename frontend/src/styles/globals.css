@@ -11,8 +11,8 @@
   --color-ember: #d9a05b;
   --color-ember-soft: #8a6a45;
 
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-serif: 'Newsreader Variable', Georgia, serif;
+  --font-sans: 'Inter Variable', 'Noto Sans Tamil', system-ui, sans-serif;
+  --font-serif: 'Newsreader Variable', 'Noto Serif Tamil', Georgia, serif;
 }
 
 html,
@@ -26,6 +26,18 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tamil script runs need ~10-15% extra line height */
+[lang='ta'] {
+  font-family: 'Noto Sans Tamil', var(--font-sans);
+  line-height: 1.65;
+}
+
+.font-serif [lang='ta'],
+[lang='ta'].font-serif {
+  font-family: 'Noto Serif Tamil', var(--font-serif);
+  line-height: 1.65;
 }
 
 /* soft vignette so the room has depth without decoration */
@@ -42,37 +54,23 @@ body::before {
   color: var(--color-room);
 }
 
-/* breathing dot for the ambient state indicator */
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
+/* Margin note fade transitions (400ms in, 1.2s out; disabled under reduced motion) */
+.margin-note {
+  transition: opacity 400ms ease-out;
 }
 
-.animate-breathe {
-  animation: breathe 2.4s ease-in-out infinite;
+.margin-note-fading {
+  transition: opacity 1200ms ease-out;
 }
 
-/* streaming text caret */
-@keyframes caret {
-  0%,
-  45% {
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  .margin-note,
+  .margin-note-fading,
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
-  55%,
-  100% {
-    opacity: 0;
-  }
-}
-
-.animate-caret {
-  animation: caret 1s steps(1) infinite;
 }
 
 /* quiet scrollbars */
