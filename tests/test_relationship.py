@@ -93,3 +93,18 @@ async def test_relationship_service_ratchets_up_only():
         days_known=11, sessions=13, disclosure_depth=0.5, now=t0
     )
     assert updated.familiarity == 2
+
+
+def test_friend_settings_defaults_and_empty_pin(monkeypatch):
+    from backend.config import FriendSettings
+
+    monkeypatch.setenv("RELATIONSHIP_LEVEL_PIN", "")
+    cfg = FriendSettings(_env_file=None)
+    assert cfg.INITIATIVE_LEVEL == "balanced"
+    assert cfg.INITIATIVE_COOLDOWN_MIN == 15
+    assert cfg.RELATIONSHIP_LEVEL_PIN is None
+    assert cfg.BACKCHANNEL_LEVEL == "off"
+
+    monkeypatch.setenv("RELATIONSHIP_LEVEL_PIN", "3")
+    cfg_pinned = FriendSettings(_env_file=None)
+    assert cfg_pinned.RELATIONSHIP_LEVEL_PIN == 3

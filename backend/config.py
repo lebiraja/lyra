@@ -176,3 +176,29 @@ class MemorySettings(BaseSettings):
 
 
 memory_settings = MemorySettings()
+
+
+# --- friend ---
+
+from pydantic import field_validator
+
+
+class FriendSettings(BaseSettings):
+    """Friend-behaviour knobs (persona.md, plan 12). Separate class for clean merges."""
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    INITIATIVE_LEVEL: Literal["off", "low", "balanced", "high"] = "balanced"
+    INITIATIVE_COOLDOWN_MIN: int = 15
+    RELATIONSHIP_LEVEL_PIN: int | None = None
+    BACKCHANNEL_LEVEL: Literal["off", "low", "normal"] = "off"
+
+    @field_validator("RELATIONSHIP_LEVEL_PIN", mode="before")
+    @classmethod
+    def _empty_pin_to_none(cls, value: object) -> object:
+        if value == "" or value is None:
+            return None
+        return value
+
+
+friend_settings = FriendSettings()
