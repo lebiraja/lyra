@@ -36,65 +36,37 @@ class PCMCapture extends AudioWorkletProcessor {
 registerProcessor('pcm-capture', PCMCapture);
 `;
 
-interface MicStream {
+export interface MicStream {
   isActive: boolean;
   error: string | null;
-  start: () => Promise<void>;
+  start: () => Promise<boolean>;
   stop: () => void;
-  /** Mic level analyser for the live waveform (null until started). */
+  /** Mic level analyser for the live voice line (null until started). */
   analyser: AnalyserNode | null;
 }
 
-export function useMicStream(
-  onChunk: (pcm: ArrayBuffer) => void,
-  onVideoFrame?: (base64: string) => void
-): MicStream {
+export function useMicStream(onChunk: (pcm: ArrayBuffer) => void): MicStream {
   const [isActive, setIsActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const intervalRef = useRef<number | null>(null);
 
   const onChunkRef = useRef(onChunk);
   onChunkRef.current = onChunk;
-  const onVideoFrameRef = useRef(onVideoFrame);
-  onVideoFrameRef.current = onVideoFrame;
 
-  const start = useCallback(async () => {
-    if (ctxRef.current) return;
+  const start = useCallback(async (): Promise<boolean> => {
+    if (ctxRef.current) return true;
     try {
-      let stream: MediaStream;
-      let hasVideo = false;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-          video: onVideoFrameRef.current
-            ? {
-                width: { ideal: 320 },
-                height: { ideal: 240 },
-                frameRate: { ideal: 5 },
-              }
-            : false,
-        });
-        hasVideo = !!onVideoFrameRef.current && stream.getVideoTracks().length > 0;
-      } catch {
-        // Fallback to audio only
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
-      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
 
       const ctx = new AudioContext({ sampleRate: 16000 });
       const workletUrl = URL.createObjectURL(
@@ -112,60 +84,26 @@ export function useMicStream(
       source.connect(analyserNode);
       source.connect(node);
 
-      // Start video snapshotting loop if video is active
-      if (hasVideo && onVideoFrameRef.current) {
-        const videoElement = document.createElement('video');
-        videoElement.srcObject = stream;
-        videoElement.autoplay = true;
-        videoElement.playsInline = true;
-        videoElement.muted = true;
-        videoElement.onloadedmetadata = () => {
-          videoElement.play().catch(() => {});
-        };
-
-        const canvas = document.createElement('canvas');
-        canvas.width = 320;
-        canvas.height = 240;
-        const ctx2d = canvas.getContext('2d');
-
-        const intervalId = window.setInterval(() => {
-          if (videoElement.readyState >= 2 && ctx2d) {
-            ctx2d.drawImage(videoElement, 0, 0, 320, 240);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.5);
-            const base64Str = dataUrl.split(',')[1];
-            if (base64Str) {
-              onVideoFrameRef.current?.(base64Str);
-            }
-          }
-        }, 200);
-
-        videoRef.current = videoElement;
-        intervalRef.current = intervalId;
-      }
-
       ctxRef.current = ctx;
       streamRef.current = stream;
       setAnalyser(analyserNode);
       setIsActive(true);
       setError(null);
-    } catch {
-      setError('Microphone unavailable — you can still type below.');
+      return true;
+    } catch (err) {
+      const isDenied =
+        err instanceof DOMException &&
+        (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+      setError(isDenied ? 'Mic blocked; type instead' : err instanceof Error ? err.message : 'Mic unavailable');
+      setIsActive(false);
+      return false;
     }
   }, []);
 
   const stop = useCallback(() => {
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.srcObject = null;
-      videoRef.current = null;
-    }
     streamRef.current?.getTracks().forEach((t) => t.stop());
-    void ctxRef.current?.close();
     streamRef.current = null;
+    void ctxRef.current?.close();
     ctxRef.current = null;
     setAnalyser(null);
     setIsActive(false);
