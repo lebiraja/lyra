@@ -18,6 +18,7 @@ _OUTBOUND_HTTP_MODULES = frozenset({"httpx", "requests", "urllib.request", "aioh
 _ALLOWLIST_PREFIXES = (
     "core/brain/",
     "core/llm.py",
+    "core/tts_client.py",  # talks only to the local tts service (docker network), no third party
     "memory/neo4j_store.py",
 )
 

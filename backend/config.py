@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -113,6 +114,7 @@ class BrainSettings(BaseSettings):
     BRAIN_MODEL_REPLY: str = ""
     BRAIN_MODEL_THINK: str = ""
     BRAIN_MODEL_UTIL: str = ""
+    MEMORY_JOBS_BRAIN: Literal["api", "local", "off"] = "api"  # off: never call an LLM for memory
     BRAIN_ENABLED: bool = True
     BRAIN_FALLBACK: str = "none"
     BRAIN_DAILY_USD_CAP: float = 5.0
@@ -120,7 +122,6 @@ class BrainSettings(BaseSettings):
     BRAIN_STALL_TIMEOUT_S: float = 4.0
     BRAIN_PRICE_IN_PER_MTOK: float = 0.15
     BRAIN_PRICE_OUT_PER_MTOK: float = 0.60
-    MEMORY_JOBS_BRAIN: str = "api"
 
 
 class _SettingsWithBrain(Settings, BrainSettings):
@@ -133,7 +134,7 @@ class VoiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
     TTS_BASE_URL: str = "http://tts:8081"
-    TTS_VOICE: str = "lyra"
+    TTS_LYRA_VOICE: str = "lyra"  # voice id on the local tts service (TTS_VOICE stays the v3 Kokoro voice)
     TTS_FIRST_CHUNK_TIMEOUT_S: float = 1.5
     TTS_FALLBACK: str = "text"
     TURN_DETECTOR: str = "smart"
@@ -147,7 +148,6 @@ class VoiceSettings(BaseSettings):
 voice_settings = VoiceSettings()
 
 # --- memory ---
-from typing import Literal  # noqa: E402
 
 
 class MemorySettings(BaseSettings):
@@ -161,7 +161,6 @@ class MemorySettings(BaseSettings):
     ARCHIVE_AUDIO_DIR: Path = BASE_DIR / "data" / "audio"
     ARCHIVE_RETRIEVAL: bool = True  # archive turns as dated quotes in per-turn retrieval
 
-    MEMORY_JOBS_BRAIN: Literal["api", "local", "off"] = "api"  # off: never call an LLM for memory
     MEMORY_IDLE_S: float = 20.0
     REFLECTION_HOUR: int = 4
     REFLECTION_IMPORTANCE_TRIGGER: int = 50
