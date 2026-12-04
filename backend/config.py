@@ -98,3 +98,33 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+# --- brain ---
+from pydantic import SecretStr as _BrainSecretStr
+
+
+class BrainSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    BRAIN_PROVIDER: str = "openai_compat"
+    BRAIN_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    BRAIN_API_KEY: _BrainSecretStr = _BrainSecretStr("")
+    BRAIN_MODEL_REPLY: str = ""
+    BRAIN_MODEL_THINK: str = ""
+    BRAIN_MODEL_UTIL: str = ""
+    BRAIN_ENABLED: bool = True
+    BRAIN_FALLBACK: str = "none"
+    BRAIN_DAILY_USD_CAP: float = 5.0
+    BRAIN_TTFT_TIMEOUT_S: float = 3.0
+    BRAIN_STALL_TIMEOUT_S: float = 4.0
+    BRAIN_PRICE_IN_PER_MTOK: float = 0.15
+    BRAIN_PRICE_OUT_PER_MTOK: float = 0.60
+    MEMORY_JOBS_BRAIN: str = "api"
+
+
+class _SettingsWithBrain(Settings, BrainSettings):
+    pass
+
+
+settings = _SettingsWithBrain()
