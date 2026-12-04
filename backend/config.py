@@ -128,3 +128,21 @@ class _SettingsWithBrain(Settings, BrainSettings):
 
 
 settings = _SettingsWithBrain()
+# --- voice track ---
+class VoiceSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    TTS_BASE_URL: str = "http://tts:8081"
+    TTS_VOICE: str = "lyra"
+    TTS_FIRST_CHUNK_TIMEOUT_S: float = 1.5
+    TTS_FALLBACK: str = "text"
+    TURN_DETECTOR: str = "smart"
+    SMART_TURN_THRESHOLD_EN: float = 0.5
+    SMART_TURN_THRESHOLD_TA: float = 0.5
+    UTTERANCE_MAX_S: float = 28.0
+    HEAR_MODE: str = "transcript_first"
+    INDIC_CONFORMER_MODEL_DIR: Path = BASE_DIR / "models" / "indic-conformer"
+
+
+voice_settings = VoiceSettings()
+
