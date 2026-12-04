@@ -15,6 +15,10 @@ from backend.core.brain.base import (
     SpendCapReached,
 )
 
+from backend.core.brain.factory import make_brain
+from backend.core.brain.local_llama import LocalLlamaBrain
+from backend.core.brain.openai_compat import OpenAICompatBrain
+
 __all__ = [
     "BrainAuthError",
     "BrainCapabilities",
@@ -27,5 +31,8 @@ __all__ = [
     "BrainRefused",
     "BrainTimeout",
     "BrainUnavailable",
+    "LocalLlamaBrain",
+    "OpenAICompatBrain",
     "SpendCapReached",
+    "make_brain",
 ]
