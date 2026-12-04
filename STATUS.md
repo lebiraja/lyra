@@ -4,6 +4,13 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-05 — feat: v4 hybrid POC integrated on one branch
+
+**Type:** feature / refactor
+**What:** All tracks merged into `feat/lyra-v4-hybrid` and wired: API brain + egress, protocol v4 websocket, Lyra rename, archive memory + jobs, local glance, companion (`<now>`, mood, style, relationship, initiative loop), V4 context assembler, TTS service client, eval kit. 474 backend tests pass (Docker, no network).
+**Not done / open:** GPU/model gates (G0h…G11), 30-min soak, blind A/B, memory migrations 001–003 need Lebi's approval, embedder/sherpa deps not yet in the image, `TTS_PROVIDER=service` untested against real Indic-Mio.
+**Next:** open the PR, Lebi approves migrations, run `make preflight` and G0h on the GPU box.
+
 ## 2026-12-04 — docs: hybrid POC (API brain, everything else local)
 
 **Type:** decision / plan

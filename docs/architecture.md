@@ -58,6 +58,15 @@ States: `listening → transcribing → generating → speaking → listening`.
 
 **History windowing:** system prompt + most recent turns fitted to the 8k context with a ~4 chars/token heuristic (`pipeline._windowed_messages`).
 
+## v4 hybrid POC layer (D-49…D-56)
+
+- **Brain:** `backend/core/brain/` (`BrainClient`, OpenAI-compatible provider, local llama provider, egress log, kill switch). `BrainLLM` adapts it to the pipeline; `[think]/[look]/[mood:x]` tags are parsed by `ControlTagParser`. Only text leaves the machine.
+- **Companion (`backend/core/companion.py`):** per WebSocket. Owns percept state, scene note, PAD mood, style hint, relationship level and the initiative engine; renders `<now>`.
+- **Context (`context_v4.py`):** system prompt + frozen profile, windowed history, then `<now>` + the current user turn (cache-stable prefix).
+- **Hear/see/speak:** Whisper + IndicConformer (`hear.py`), SmolVLM2 glance (`vlm.py`, `glance.py`), Indic-Mio TTS service via `HybridTTS` with Kokoro/Piper fallback.
+- **Memory:** archive tables (migrations 001–003), `MemoryServices` (events writer, worker, hybrid search, jobs), REST under `/api/memory/*`.
+- **Protocol:** v4 tagged frames; see `API.md`.
+
 ## Personas (conversational modes)
 
 The application runs in a single persona mode: **Lyra** (`config/personas/medusa.yaml`, loaded by `backend/core/personas.py`), representing "the friend to share all the things":

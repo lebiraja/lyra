@@ -2,6 +2,8 @@ services:
   llm:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     container_name: lyra-llm
+    profiles:
+      - local-brain  # only for BRAIN_PROVIDER=local (gate G11); the POC brain is an API
     command: >
       -m /models/llm/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
       --host 0.0.0.0 --port 8080
@@ -55,15 +57,39 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    depends_on:
-      llm:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:2323/api/health')"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 180s
+    networks:
+      - lyra
+    restart: unless-stopped
+
+  tts:
+    build:
+      context: .
+      dockerfile: tts_service/Dockerfile.tts
+    container_name: lyra-tts
+    profiles:
+      - voice  # Indic-Mio voice; set TTS_PROVIDER=service in .env to use it
+    env_file: .env
+    volumes:
+      - ./models/tts:/models/tts:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
     networks:
       - lyra
     restart: unless-stopped
