@@ -114,13 +114,12 @@ class MemoryWorker:
             await con.execute("UPDATE memory_jobs SET status = 'pending' WHERE status = 'running'")
 
     async def watermark(self, kind: str, session_id: str | None = None) -> int:
-        sql = "SELECT payload_json FROM memory_jobs WHERE kind = ? AND status = 'done'"
+        sql = "SELECT MAX(json_extract(payload_json, '$.upto_id')) AS mark FROM memory_jobs WHERE kind = ? AND status = 'done'"
         params: list[Any] = [kind]
         if session_id is not None:
             sql += " AND json_extract(payload_json, '$.session_id') = ?"
             params.append(session_id)
-        rows = await self.knowledge.fetch_all(sql + " ORDER BY id DESC LIMIT 1", *params)
-        return int(json.loads(rows[0]["payload_json"]).get("upto_id", 0)) if rows else 0
+        return int((await self.knowledge.fetch_one(sql, *params))["mark"] or 0)
 
     # ---- scheduling ----
 
@@ -212,9 +211,15 @@ class MemoryWorker:
 
     async def _extract(self, payload: dict[str, Any]) -> dict[str, Any]:
         session_id = payload["session_id"]
+        # A re-extraction (after a transcript correction) names its own window and must not move the watermark.
+        pinned = "after_id" in payload
         result = await ExtractionJob(self.db, self.knowledge, self.llm).run(  # type: ignore[arg-type]
-            session_id, await self.watermark("extract", session_id)
+            session_id,
+            payload["after_id"] if pinned else await self.watermark("extract", session_id),
+            payload.get("until_id"),
         )
+        if pinned:
+            result.pop("upto_id", None)
         await self.enqueue("profile", {"trigger": "after_extract"}, dedupe_key="profile")
         await self.enqueue("embed", dedupe_key="embed")
         return result

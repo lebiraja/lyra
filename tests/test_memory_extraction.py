@@ -95,6 +95,7 @@ async def test_user_can_edit_and_delete_a_fact(env):
     assert await env.rows("SELECT 1 FROM memory_items WHERE kind = 'fact'") == []
     assert (await env.rows("SELECT op FROM graph_outbox ORDER BY id DESC LIMIT 1"))[0]["op"] == "delete"
     assert not await env.knowledge.delete_fact(999)
+    assert not await env.knowledge.delete_fact(fid)  # already deleted
     assert await env.knowledge.edit_fact(fid, object="back") is None  # deleted facts stay deleted
 
 

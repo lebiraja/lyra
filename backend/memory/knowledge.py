@@ -209,7 +209,8 @@ class KnowledgeStore:
 
     async def delete_fact(self, fact_id: int) -> bool:
         """status='deleted', text redacted, derived index rows removed, graph delete queued."""
-        if await self.get_fact(fact_id) is None:
+        fact = await self.get_fact(fact_id)
+        if fact is None or fact["status"] == "deleted":
             return False
         async with self.db.transaction() as con:
             await con.execute(

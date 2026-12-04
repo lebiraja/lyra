@@ -38,11 +38,11 @@ class ExtractionJob:
         self.knowledge = knowledge
         self.llm = llm
 
-    async def run(self, session_id: str, after_id: int) -> dict[str, Any]:
+    async def run(self, session_id: str, after_id: int, until_id: int | None = None) -> dict[str, Any]:
         cur = await self.db.db.execute(
             """SELECT id, turn_id, role, content, lang, created_at FROM messages
-               WHERE session_id = ? AND id > ? AND deleted_at IS NULL ORDER BY id LIMIT ?""",
-            (session_id, after_id, WINDOW_TURNS),
+               WHERE session_id = ? AND id > ? AND id <= ? AND deleted_at IS NULL ORDER BY id LIMIT ?""",
+            (session_id, after_id, until_id if until_id is not None else 2**62, WINDOW_TURNS),
         )
         turns = [dict(r) for r in await cur.fetchall()]
         if not turns:

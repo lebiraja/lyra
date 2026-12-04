@@ -58,3 +58,16 @@ class Env:
 
     async def rows(self, sql: str, *params):
         return await self.knowledge.fetch_all(sql, *params)
+
+
+async def make_services(db, tmp_path, llm=None, *, brain="api", audio=False, graph_writer=None):
+    """A fully wired MemoryServices with deterministic embeddings and a tmp audio dir."""
+    from backend.config import MemorySettings
+    from backend.memory.services import build_memory_services
+
+    settings = MemorySettings(
+        MEMORY_JOBS_BRAIN=brain, MEMORY_IDLE_S=0, ARCHIVE_AUDIO=audio, ARCHIVE_AUDIO_DIR=tmp_path / "audio"
+    )
+    return await build_memory_services(
+        db, embedder=HashingEmbedder(dim=128, concepts=CONCEPTS), llm=llm, graph_writer=graph_writer, settings=settings
+    )
