@@ -46,11 +46,13 @@ async def test_voice_turn_transcribes_first(make_pipeline, collector, db):
 
 
 async def test_detected_language_routes_to_tts(make_pipeline, collector, db):
-    """Tamil STT result must reach the TTS router as language='ta'."""
+    """TTS language follows the script of the reply (audit §3.6): a Tamil reply is routed as 'ta'."""
     from tests.conftest import FakeTTS
 
     tts = FakeTTS()
-    pipeline = make_pipeline(stt=FakeSTT("வணக்கம்", language="ta"), tts=tts)
+    pipeline = make_pipeline(
+        stt=FakeSTT("வணக்கம்", language="ta"), tts=tts, llm=FakeLLM(deltas=["சரி, சொல்லுங்கள்."])
+    )
     await pipeline.set_session(None)
 
     pipeline._start_turn(audio=np.zeros(16000, dtype=np.float32))

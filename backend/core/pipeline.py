@@ -6,8 +6,10 @@ GENERATING/SPEAKING cancels the in-flight turn (barge-in).
 """
 
 import asyncio
+import inspect
 import logging
 import time
+import uuid
 from typing import Any, Awaitable, Callable
 
 import numpy as np
@@ -28,12 +30,24 @@ from backend.core.emotion import (
     SpeechEmotionRecognizer,
 )
 from backend.core.event_writer import EventWriter
+from backend.core.lang import chunk_tts_language, script_ratio
 from backend.core.segmenter import SentenceSegmenter, clean_for_speech, strip_emojis_and_emoticons
 
 logger = logging.getLogger(__name__)
 
 SendJSON = Callable[[dict[str, Any]], Awaitable[None]]
 SendBytes = Callable[[bytes], Awaitable[None]]
+
+
+def _error_code(exc: BaseException) -> tuple[str, bool]:
+    """Map an exception to a protocol-v4 error code and whether retrying makes sense."""
+    from backend.core.brain.base import BrainAuthError, BrainTimeout, BrainUnavailable, BrainRateLimited, BrainDisabled, SpendCapReached
+
+    if isinstance(exc, BrainTimeout):
+        return "llm_timeout", True
+    if isinstance(exc, (BrainUnavailable, BrainRateLimited, BrainDisabled, BrainAuthError, SpendCapReached)):
+        return "llm_unavailable", isinstance(exc, (BrainUnavailable, BrainRateLimited))
+    return "internal", False
 
 
 class LatencyStats:
@@ -99,6 +113,9 @@ class ConversationPipeline:
         self.has_memories = False
         self.muted = False
         self._turn_task: asyncio.Task | None = None
+        self.turn_id = ""
+        self.on_look: Callable[[], Awaitable[str | None]] | None = None  # returns scene text for the [look] route
+        self.last_route = "reflex"
         self._events = EventWriter(self.db.record_event)  # delta rows are written off the token loop
 
         # Half-duplex echo guard: while the assistant is producing audio (and for a
@@ -281,10 +298,12 @@ class ConversationPipeline:
 
     def _start_turn(self, audio: np.ndarray | None = None, text: str | None = None) -> None:
         self._busy = True  # set synchronously so mic frames are gated immediately
+        self.turn_id = uuid.uuid4().hex[:12]
         self._turn_task = asyncio.create_task(self._run_turn(audio, text))
 
     def _start_greeting(self) -> None:
         self._busy = True
+        self.turn_id = uuid.uuid4().hex[:12]
         self._turn_task = asyncio.create_task(self._run_greeting())
 
     def _end_busy(self) -> None:
@@ -328,7 +347,10 @@ class ConversationPipeline:
                 await self._emit_state("transcribing")
                 t0 = time.perf_counter()
 
-                stt_coro = loop.run_in_executor(None, self.stt.transcribe, audio)
+                if inspect.iscoroutinefunction(getattr(self.stt, "transcribe", None)):
+                    stt_coro = self._hear(audio)  # HearStage (async, Whisper + IndicConformer)
+                else:
+                    stt_coro = loop.run_in_executor(None, self.stt.transcribe, audio)
 
                 # Fork SER in parallel if audio is long enough
                 ser_result: EmotionState = EMPTY_EMOTION
@@ -348,8 +370,11 @@ class ConversationPipeline:
                     return
                 await self.send_json({
                     "type": "user_transcript",
+                    "turn_id": self.turn_id,
                     "text": text,
                     "language": detected_lang,
+                    "lang": detected_lang,
+                    "ratio": round(script_ratio(text), 3),
                     "language_probability": stt_result.language_probability,
                 })
 
@@ -432,12 +457,37 @@ class ConversationPipeline:
                 await self._store_message("assistant", said)
             raise
         except Exception as e:
-            await self.send_json({"type": "error", "message": "Something went wrong, try again."})
+            code, retryable = _error_code(e)
+            await self.send_json(
+                {"type": "error", "code": code, "message": "Something went wrong, try again.", "retryable": retryable}
+            )
             logger.exception("turn failed: %s", type(e).__name__)
             await self._record_event("error", metadata={"kind": type(e).__name__})
             await self._emit_state("listening")
         finally:
             self._end_busy()
+
+    async def _hear(self, audio: np.ndarray):
+        """Run the async HearStage and present it as an STTResult (+ drop silently on E9)."""
+        from backend.core.stt import STTResult
+
+        res = await self.stt.transcribe(audio)
+        if getattr(res, "dropped", False):
+            return STTResult(text="", language="en", language_probability=0.0)
+        return STTResult(text=res.text, language=res.language, language_probability=getattr(res, "confidence", 1.0))
+
+    async def _on_route(self, route: str) -> str | None:
+        """[think] / [look] routing (plan §6.4): tell the client, and fetch scene text for [look]."""
+        await self.send_json({"type": "route", "turn_id": self.turn_id, "mode": route})
+        if route == "look":
+            await self.send_json({"type": "request_keyframe", "turn_id": self.turn_id, "reason": "look"})
+            if self.on_look is None:
+                return "The camera is off right now, so you can't see anything: say so naturally."
+            try:
+                return await asyncio.wait_for(self.on_look(), timeout=settings.KEYFRAME_TIMEOUT_S + 2.5)
+            except Exception:
+                return "You couldn't see anything just now: say so naturally."
+        return None
 
     async def _run_greeting(self) -> None:
         """Proactive opening (Lyra): speak first, no user turn."""
@@ -517,7 +567,13 @@ class ConversationPipeline:
             spoken = clean_for_speech(sentence)
             if not spoken:
                 return
-            pcm = await loop.run_in_executor(None, self.tts.synthesize, spoken, language)
+            # Language by the script of the text actually spoken (audit §3.6), not by what the user spoke.
+            sent_lang = "ta" if chunk_tts_language(spoken) == "Tamil" else "en"
+            synth_async = getattr(self.tts, "synthesize_async", None)
+            if synth_async is not None:
+                pcm = await synth_async(spoken, sent_lang, turn_id=turn_id)
+            else:
+                pcm = await loop.run_in_executor(None, self.tts.synthesize, spoken, sent_lang)
             if not pcm:
                 return
             if not speaking:
@@ -544,14 +600,18 @@ class ConversationPipeline:
 
         worker = asyncio.create_task(tts_worker())
         try:
-            async for delta in self.llm.stream_chat(messages):
+            if getattr(self.llm, "supports_routes", False):
+                stream = self.llm.stream_chat(messages, turn_id=self.turn_id, on_route=self._on_route)
+            else:
+                stream = self.llm.stream_chat(messages)
+            async for delta in stream:
                 if t_first_token is None:
                     t_first_token = time.perf_counter()
                     self.stats.record("llm_ttft_ms", (t_first_token - t0) * 1000)
                 assistant_text += delta
                 if partial is not None:
                     partial.append(delta)
-                await self.send_json({"type": event, "text": delta})
+                await self.send_json({"type": event, "text": delta, "turn_id": self.turn_id})
                 self._queue_event(event, role="assistant", content=delta)
                 for sentence in segmenter.feed(delta):
                     await sentences.put(sentence)
@@ -569,7 +629,10 @@ class ConversationPipeline:
         await self._events.flush()  # deltas land before assistant_done, as before
 
         assistant_text = strip_emojis_and_emoticons(assistant_text)
-        await self.send_json({"type": "assistant_done", "text": assistant_text})
+        self.last_route = getattr(self.llm, "last_route", "reflex")
+        await self.send_json(
+            {"type": "assistant_done", "text": assistant_text, "turn_id": self.turn_id, "route": self.last_route}
+        )
         await self._record_event("assistant_done", role="assistant", content=assistant_text)
         return assistant_text
 

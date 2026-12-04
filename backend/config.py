@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # so it never transcribes its own voice. Set true if you use headphones and want
     # to interrupt the assistant by speaking.
     ALLOW_BARGE_IN: bool = False
+    KEYFRAME_TIMEOUT_S: float = 0.6
     ECHO_TAIL_S: float = 0.8
 
     # Emotion detection (CPU-only, opt-in)
