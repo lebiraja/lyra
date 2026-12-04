@@ -1,4 +1,4 @@
-.PHONY: models up down build logs test test-smoke lint dev clean
+.PHONY: models up down build logs test test-smoke lint dev clean preflight
 
 # One-time model download (~3 GB into ./models/). Whisper + emotion models auto-download on first backend start.
 models:
@@ -28,6 +28,10 @@ test-smoke:
 lint:
 	uvx ruff@0.14.0 check backend tests
 	cd frontend && npx tsc --noEmit
+
+# Refuse to start when another process holds the GPU (FORCE=1 overrides; Profile H needs ~4.7 GB free)
+preflight:
+	bash scripts/preflight.sh
 
 # Frontend dev server (vite) against a running backend
 dev:
