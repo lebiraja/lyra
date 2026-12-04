@@ -27,6 +27,7 @@ from backend.core.emotion import (
     EmotionState,
     SpeechEmotionRecognizer,
 )
+from backend.core.event_writer import EventWriter
 from backend.core.segmenter import SentenceSegmenter, clean_for_speech, strip_emojis_and_emoticons
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ class ConversationPipeline:
         self.has_memories = False
         self.muted = False
         self._turn_task: asyncio.Task | None = None
+        self._events = EventWriter(self.db.record_event)  # delta rows are written off the token loop
 
         # Half-duplex echo guard: while the assistant is producing audio (and for a
         # short tail afterward), ignore the mic so the bot doesn't hear itself and
@@ -146,6 +148,11 @@ class ConversationPipeline:
             logger.debug("dropping event %s during shutdown or storage failure", event_type, exc_info=True)
             return None
 
+    def _queue_event(self, event_type: str, *, role: str | None = None, content: str | None = None) -> None:
+        """Fire-and-forget event write (token deltas): never awaits the database."""
+        if self.session_id is not None:
+            self._events.put(self.session_id, event_type, role=role, content=content)
+
     async def _store_message(
         self,
         role: str,
@@ -179,6 +186,7 @@ class ConversationPipeline:
         """
         # Summarize the conversation we're leaving (memory personas only).
         await self._cancel_turn()
+        await self._events.flush()
         await self._remember()
         if (
             settings.MEMORY_ENABLED
@@ -267,6 +275,7 @@ class ConversationPipeline:
         if self.memory_consolidator is not None and self.session_id is not None:
             await self.memory_consolidator.consolidate_session(self.session_id)
         await self._record_event("session_closed")
+        await self._events.close()
 
     # ------------------------------------------------------------------- turn
 
@@ -525,20 +534,39 @@ class ConversationPipeline:
             now = time.monotonic()
             self._plays_until = max(now, self._plays_until) + chunk_s
 
-        async for delta in self.llm.stream_chat(messages):
-            if t_first_token is None:
-                t_first_token = time.perf_counter()
-                self.stats.record("llm_ttft_ms", (t_first_token - t0) * 1000)
-            assistant_text += delta
-            if partial is not None:
-                partial.append(delta)
-            await self.send_json({"type": event, "text": delta})
-            await self._record_event(event, role="assistant", content=delta)
-            for sentence in segmenter.feed(delta):
+        # Producer/consumer (audit §3.5): the LLM loop only enqueues sentences; one worker
+        # synthesizes and sends them in order, so token streaming never waits for TTS.
+        sentences: asyncio.Queue[str | None] = asyncio.Queue(maxsize=8)
+
+        async def tts_worker() -> None:
+            while (sentence := await sentences.get()) is not None:
                 await speak(sentence)
 
-        for sentence in segmenter.flush():
-            await speak(sentence)
+        worker = asyncio.create_task(tts_worker())
+        try:
+            async for delta in self.llm.stream_chat(messages):
+                if t_first_token is None:
+                    t_first_token = time.perf_counter()
+                    self.stats.record("llm_ttft_ms", (t_first_token - t0) * 1000)
+                assistant_text += delta
+                if partial is not None:
+                    partial.append(delta)
+                await self.send_json({"type": event, "text": delta})
+                self._queue_event(event, role="assistant", content=delta)
+                for sentence in segmenter.feed(delta):
+                    await sentences.put(sentence)
+                if worker.done():  # TTS failed: surface its error instead of queueing forever
+                    worker.result()
+
+            for sentence in segmenter.flush():
+                await sentences.put(sentence)
+            await sentences.put(None)
+            await worker
+        except BaseException:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+            raise
+        await self._events.flush()  # deltas land before assistant_done, as before
 
         assistant_text = strip_emojis_and_emoticons(assistant_text)
         await self.send_json({"type": "assistant_done", "text": assistant_text})
