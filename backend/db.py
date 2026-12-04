@@ -1,121 +1,163 @@
-"""SQLite persistence for sessions, events, and transitional memory artifacts."""
+"""SQLite persistence for sessions, events, and transitional memory artifacts.
 
+The schema lives in `backend/migrations/` and is applied by `backend.memory.migrate`."""
+
+import asyncio
+import functools
 import json
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import aiosqlite
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL DEFAULT 'New conversation',
-    persona TEXT NOT NULL DEFAULT 'lyra',
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-    content TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
-
-CREATE TABLE IF NOT EXISTS conversation_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    event_type TEXT NOT NULL,
-    role TEXT CHECK (role IN ('user', 'assistant')),
-    content TEXT,
-    message_type TEXT,
-    language TEXT,
-    emotion_label TEXT,
-    emotion_confidence REAL,
-    metadata_json TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_conversation_events_session
-    ON conversation_events(session_id, id);
-
-CREATE TABLE IF NOT EXISTS memory_artifacts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,
-    artifact_type TEXT NOT NULL,
-    content TEXT NOT NULL,
-    canonical_key TEXT,
-    confidence REAL NOT NULL DEFAULT 0.5,
-    provenance_event_id INTEGER REFERENCES conversation_events(id) ON DELETE SET NULL,
-    metadata_json TEXT,
-    valid_from TEXT NOT NULL,
-    valid_to TEXT,
-    status TEXT NOT NULL DEFAULT 'active',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_session
-    ON memory_artifacts(session_id, id);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_key
-    ON memory_artifacts(canonical_key, id);
-CREATE INDEX IF NOT EXISTS idx_memory_artifacts_status
-    ON memory_artifacts(status, valid_to);
-
--- Rolling per-conversation summaries for personas with cross-session memory (Lyra).
-CREATE TABLE IF NOT EXISTS memories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    persona TEXT NOT NULL,
-    session_id TEXT,
-    summary TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_memories_persona ON memories(persona, id);
-"""
+from backend.memory.migrate import migrate
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+_MESSAGE_FIELDS = (
+    "turn_id", "lang", "lang_ratio", "input_mode", "started_at", "ended_at",
+    "spoken_text", "interrupted", "route", "importance",
+)
+
+
+async def insert_message(
+    con: aiosqlite.Connection,
+    session_id: str,
+    role: str,
+    content: str,
+    meta: dict[str, Any],
+) -> int:
+    """Write one archive row; the same (turn_id, role) again updates it in place (idempotent)."""
+    values = {name: meta.get(name) for name in _MESSAGE_FIELDS}
+    values["turn_id"] = values["turn_id"] or uuid.uuid4().hex
+    values["interrupted"] = int(bool(values["interrupted"]))
+    cur = await con.execute(
+        f"""INSERT INTO messages (session_id, role, content, created_at, {", ".join(_MESSAGE_FIELDS)})
+            VALUES (?, ?, ?, ?, {", ".join("?" * len(_MESSAGE_FIELDS))})
+            ON CONFLICT(turn_id, role) DO UPDATE SET
+                content = excluded.content,
+                spoken_text = excluded.spoken_text,
+                interrupted = excluded.interrupted,
+                ended_at = COALESCE(excluded.ended_at, ended_at),
+                route = COALESCE(excluded.route, route),
+                lang = COALESCE(excluded.lang, lang)
+            RETURNING id""",
+        (session_id, role, content, meta.get("created_at") or _now(), *values.values()),
+    )
+    row = await cur.fetchone()
+    return int(row[0])
+
+
+async def insert_event(
+    con: aiosqlite.Connection,
+    session_id: str,
+    event_type: str,
+    role: str | None,
+    content: str | None,
+    payload: dict[str, Any],
+) -> int:
+    created_at = payload.get("created_at", _now())
+    cur = await con.execute(
+        """INSERT INTO conversation_events
+           (
+               session_id,
+               event_type,
+               role,
+               content,
+               message_type,
+               language,
+               emotion_label,
+               emotion_confidence,
+               metadata_json,
+               created_at
+           )
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            session_id,
+            event_type,
+            role,
+            content,
+            payload.get("message_type"),
+            payload.get("language"),
+            payload.get("emotion_label"),
+            payload.get("emotion_confidence"),
+            json.dumps(payload, ensure_ascii=True) if payload else None,
+            created_at,
+        ),
+    )
+    return int(cur.lastrowid)
+
+
+class _TxLock:
+    """Re-entrant per task, so a method holding it can call another that takes it."""
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._owner: asyncio.Task[Any] | None = None
+        self.depth = 0
+
+    async def __aenter__(self) -> None:
+        task = asyncio.current_task()
+        if self._owner is task:
+            self.depth += 1
+            return
+        await self._lock.acquire()
+        self._owner, self.depth = task, 1
+
+    async def __aexit__(self, *exc: object) -> None:
+        self.depth -= 1
+        if self.depth == 0:
+            self._owner = None
+            self._lock.release()
+
+
+def _serialized(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+    """Run a writer under the transaction lock so it never commits half of someone's transaction."""
+
+    @functools.wraps(fn)
+    async def wrapper(self: "Database", *args: Any, **kwargs: Any) -> Any:
+        async with self._tx:
+            return await fn(self, *args, **kwargs)
+
+    return wrapper
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = path
         self._db: aiosqlite.Connection | None = None
+        self._tx = _TxLock()
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[aiosqlite.Connection]:
+        """One atomic unit: commit on success, roll back on any error or cancellation.
+        Called inside another transaction of the same task, it joins that one."""
+        async with self._tx:
+            if self._tx.depth > 1:
+                yield self.db
+                return
+            await self.db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.db
+            except BaseException:
+                await self.db.rollback()
+                raise
+            await self.db.commit()
 
     async def connect(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(migrate, self.path)
         self._db = await aiosqlite.connect(self.path)
         self._db.row_factory = aiosqlite.Row
         await self._db.execute("PRAGMA foreign_keys = ON")
-        await self._db.executescript(_SCHEMA)
-        await self._migrate()
-        await self._db.commit()
 
-    async def _migrate(self) -> None:
-        """Add columns introduced after the first release to pre-existing DBs."""
-        cur = await self._db.execute("PRAGMA table_info(sessions)")
-        columns = {row["name"] for row in await cur.fetchall()}
-        if "persona" not in columns:
-            await self._db.execute(
-                "ALTER TABLE sessions ADD COLUMN persona TEXT NOT NULL DEFAULT 'lyra'"
-            )
-
-        cur = await self._db.execute("PRAGMA table_info(conversation_events)")
-        event_columns = {row["name"] for row in await cur.fetchall()}
-        event_additions = {
-            "message_type": "TEXT",
-            "language": "TEXT",
-            "emotion_label": "TEXT",
-            "emotion_confidence": "REAL",
-            "metadata_json": "TEXT",
-        }
-        for name, sql_type in event_additions.items():
-            if name not in event_columns:
-                await self._db.execute(
-                    f"ALTER TABLE conversation_events ADD COLUMN {name} {sql_type}"
-                )
-
+    @_serialized
     async def record_event(
         self,
         session_id: str,
@@ -125,38 +167,9 @@ class Database:
         content: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> int:
-        payload = metadata or {}
-        created_at = payload.get("created_at", _now())
-        cur = await self.db.execute(
-            """INSERT INTO conversation_events
-               (
-                   session_id,
-                   event_type,
-                   role,
-                   content,
-                   message_type,
-                   language,
-                   emotion_label,
-                   emotion_confidence,
-                   metadata_json,
-                   created_at
-               )
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                session_id,
-                event_type,
-                role,
-                content,
-                payload.get("message_type"),
-                payload.get("language"),
-                payload.get("emotion_label"),
-                payload.get("emotion_confidence"),
-                json.dumps(payload, ensure_ascii=True) if payload else None,
-                created_at,
-            ),
-        )
+        event_id = await insert_event(self.db, session_id, event_type, role, content, metadata or {})
         await self.db.commit()
-        return int(cur.lastrowid)
+        return event_id
 
     async def close(self) -> None:
         if self._db:
@@ -168,6 +181,7 @@ class Database:
         assert self._db is not None, "Database not connected"
         return self._db
 
+    @_serialized
     async def create_session(self, persona: str = "lyra") -> str:
         session_id = str(uuid.uuid4())
         await self.db.execute(
@@ -191,16 +205,18 @@ class Database:
     async def list_sessions(self) -> list[dict[str, Any]]:
         cur = await self.db.execute(
             """SELECT s.id, s.title, s.persona, s.created_at, COUNT(m.id) AS message_count
-               FROM sessions s LEFT JOIN messages m ON m.session_id = s.id
+               FROM sessions s LEFT JOIN messages m ON m.session_id = s.id AND m.deleted_at IS NULL
                GROUP BY s.id ORDER BY s.created_at DESC"""
         )
         return [dict(r) for r in await cur.fetchall()]
 
+    @_serialized
     async def delete_session(self, session_id: str) -> bool:
         cur = await self.db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         await self.db.commit()
         return cur.rowcount > 0
 
+    @_serialized
     async def add_message(
         self,
         session_id: str,
@@ -210,9 +226,8 @@ class Database:
     ) -> None:
         payload = metadata or {}
         created_at = payload.get("created_at", _now())
-        await self.db.execute(
-            "INSERT INTO messages (session_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-            (session_id, role, content, created_at),
+        await insert_message(
+            self.db, session_id, role, content, {**payload, "created_at": created_at}
         )
         await self.record_event(
             session_id,
@@ -236,7 +251,7 @@ class Database:
 
     async def get_messages(self, session_id: str) -> list[dict[str, Any]]:
         cur = await self.db.execute(
-            "SELECT role, content, created_at FROM messages WHERE session_id = ? ORDER BY id",
+            "SELECT role, content, created_at FROM messages WHERE session_id = ? AND deleted_at IS NULL ORDER BY id",
             (session_id,),
         )
         return [dict(r) for r in await cur.fetchall()]
@@ -267,6 +282,7 @@ class Database:
             events.append(event)
         return events
 
+    @_serialized
     async def save_memory_artifact(
         self,
         *,
@@ -353,6 +369,7 @@ class Database:
             artifacts.append(artifact)
         return artifacts
 
+    @_serialized
     async def invalidate_memory_artifacts(
         self,
         *,
@@ -396,6 +413,7 @@ class Database:
 
     # ---- cross-session memory (Lyra) ----
 
+    @_serialized
     async def save_memory(self, persona: str, session_id: str | None, summary: str) -> None:
         await self.db.execute(
             "INSERT INTO memories (persona, session_id, summary, created_at) VALUES (?, ?, ?, ?)",

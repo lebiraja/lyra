@@ -2,30 +2,8 @@
 
 from __future__ import annotations
 
-import math
-import re
-from collections import Counter
-
 from backend.memory.interfaces import ConversationMemoryStore, RetrievedContext, SemanticGraphStore
-
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
-
-
-def _tokenize(text: str) -> list[str]:
-    return _TOKEN_RE.findall(text.lower())
-
-
-def _score(query: str, candidate: str) -> float:
-    q = Counter(_tokenize(query))
-    c = Counter(_tokenize(candidate))
-    if not q or not c:
-        return 0.0
-    dot = sum(q[token] * c[token] for token in q)
-    q_norm = math.sqrt(sum(value * value for value in q.values()))
-    c_norm = math.sqrt(sum(value * value for value in c.values()))
-    if q_norm == 0 or c_norm == 0:
-        return 0.0
-    return dot / (q_norm * c_norm)
+from backend.memory.text import lexical_score as _score
 
 
 class HybridMemoryRetriever:
@@ -92,10 +70,6 @@ class HybridMemoryRetriever:
             facts.extend(graph_context.facts)
             metadata["graph"] = graph_context.metadata
             metadata["retrieval_mode"] = "hybrid-graph"
-
-        if persona_id in ("lyra", "medusa"):
-            summaries = await self.store.get_memories(persona_id, limit=4)
-            semantic_memories.extend(summaries)
 
         deduped_semantic = list(dict.fromkeys(semantic_memories))[: self.semantic_limit]
         deduped_facts = list(dict.fromkeys(facts))[: self.semantic_limit]
