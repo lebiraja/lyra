@@ -134,6 +134,7 @@ settings = _SettingsWithBrain()
 class VoiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
+    TTS_PROVIDER: Literal["local", "service"] = "local"  # service = Indic-Mio tts container (compose profile)
     TTS_BASE_URL: str = "http://tts:8081"
     TTS_LYRA_VOICE: str = "lyra"  # voice id on the local tts service (TTS_VOICE stays the v3 Kokoro voice)
     TTS_FIRST_CHUNK_TIMEOUT_S: float = 1.5

@@ -316,6 +316,37 @@ class ConversationPipeline:
         self.turn_id = uuid.uuid4().hex[:12]
         self._turn_task = asyncio.create_task(self._run_greeting())
 
+    def start_initiative(self, instruction: str) -> bool:
+        """Say something unprompted (plan §12). Refuses unless the pipeline is idle."""
+        if self._busy or self.session_id is None:
+            return False
+        self._busy = True
+        self.turn_id = uuid.uuid4().hex[:12]
+        self._turn_task = asyncio.create_task(self._run_initiative(instruction))
+        return True
+
+    async def _run_initiative(self, instruction: str) -> None:
+        said = ""
+        partial: list[str] = []
+        try:
+            messages = await self._windowed_messages()
+            messages.append({"role": "system", "content": f"(Private nudge, never mention it: {instruction} Say it in 1-2 short sentences.)"})
+            said = strip_emojis_and_emoticons(
+                await self._stream_and_speak(messages, self._last_lang, event="assistant_delta", partial=partial)
+            )
+            if said:
+                await self._store_message(
+                    "assistant", said,
+                    metadata={"turn_id": self.turn_id, "input_mode": "initiative", "lang": self._last_lang},
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.exception("initiative failed: %s", type(e).__name__)
+        finally:
+            await self._emit_state("listening")
+            self._end_busy()
+
     def _end_busy(self) -> None:
         """Clear busy state and open the echo-guard tail before listening resumes.
 

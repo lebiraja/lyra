@@ -23,6 +23,7 @@ Protocol (server -> client):
 import asyncio
 import json
 import logging
+import time
 from typing import Any, get_args
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -37,7 +38,9 @@ from backend.api.protocol import (
     turn_id_hash,
     unpack_binary_frame,
 )
-from backend.config import settings
+from backend.config import friend_settings, settings
+from backend.core.companion import BrainReviewer, Companion, DbRelationshipStore
+from backend.core.context_v4 import V4ContextAssembler
 from backend.core.emotion import EmotionBuffer, EmotionFusion
 from backend.core.pipeline import ConversationPipeline
 from backend.core.vad import TurnDetector
@@ -163,6 +166,26 @@ async def chat_websocket(websocket: WebSocket):
         face_confidence_threshold=settings.EMOTION_FER_CONFIDENCE_THRESHOLD,
     ) if settings.EMOTION_ENABLED else None
 
+    memory = getattr(app.state, "memory", None)
+    companion = Companion(
+        reviewer=BrainReviewer(app.state.brain) if getattr(app.state, "brain", None) is not None else None,
+        relationship_store=DbRelationshipStore(app.state.store),
+        ledger=None,
+        initiative_level=friend_settings.INITIATIVE_LEVEL,
+        cooldown_min=friend_settings.INITIATIVE_COOLDOWN_MIN,
+    )
+    pipeline_ref: list[ConversationPipeline] = []
+    context_assembler = V4ContextAssembler(
+        app.state.store,
+        companion,
+        memory=memory,
+        llm_max_tokens=settings.LLM_MAX_TOKENS,
+        lang_getter=lambda: (
+            pipeline_ref[0]._last_lang if pipeline_ref else "en",
+            pipeline_ref[0].lang_pin if pipeline_ref else "auto",
+        ),
+    )
+
     pipeline = ConversationPipeline(
         stt=app.state.stt,
         tts=app.state.tts,
@@ -179,10 +202,13 @@ async def chat_websocket(websocket: WebSocket):
         emotion_fusion=emotion_fusion,
         ser_min_audio_s=settings.EMOTION_SER_MIN_AUDIO_S,
         ser_confidence_threshold=settings.EMOTION_SER_CONFIDENCE_THRESHOLD,
-        context_assembler=app.state.context_assembler,
+        context_assembler=context_assembler,
         memory_extractor=app.state.memory_extractor,
         memory_consolidator=app.state.memory_consolidator,
     )
+    pipeline_ref.append(pipeline)
+    pipeline.companion = companion
+    pipeline.memory = memory
     wire.turn_id = lambda: pipeline.turn_id
     pipeline.allow_barge_in = settings.ALLOW_BARGE_IN
     pipeline.echo_tail_s = settings.ECHO_TAIL_S
@@ -205,6 +231,40 @@ async def chat_websocket(websocket: WebSocket):
     # FER background loop (started on first video frame)
     fer_task: asyncio.Task | None = None
     frame_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=2)
+
+    async def initiative_loop() -> None:
+        """Every 30 s ask the companion whether to speak up; open loops come from the archive."""
+        from backend.core.initiative import OpenLoopItem
+
+        while True:
+            await asyncio.sleep(30.0)
+            if not wire.v4 or pipeline.session_id is None:
+                continue
+            try:
+                loops: list[OpenLoopItem] = []
+                if memory is not None:
+                    rows = await memory.knowledge.fetch_all("SELECT * FROM open_loops WHERE status IN ('open','followed_up')")
+                    for r in rows:
+                        try:
+                            loops.append(OpenLoopItem.model_validate({
+                                "id": r["id"], "text": r["text"], "kind": r["kind"], "due_at": r.get("due_at"),
+                                "status": r["status"], "followups": r.get("followups", 0) or 0,
+                            }))
+                        except Exception:
+                            continue
+                state = "listening" if not pipeline._busy else "busy"
+                instruction, to_drop = await companion.initiative_tick(pipeline_state=state, open_loops=loops)
+                if memory is not None:
+                    for lid in to_drop:
+                        await memory.knowledge.set_loop_status(lid, "dropped")
+                if instruction:
+                    pipeline.start_initiative(instruction)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.debug("initiative tick failed", exc_info=True)
+
+    initiative_task = asyncio.create_task(initiative_loop())
 
     try:
         while True:
@@ -257,9 +317,22 @@ async def chat_websocket(websocket: WebSocket):
                     case "set_lang":
                         pipeline.lang_pin = msg.get("pin", "auto")
                     case "quiet":
-                        pipeline.quiet_until = __import__("time").monotonic() + 60.0 * float(msg.get("minutes", 0) or 0)
-                    case "camera" | "percept" | "playback":
-                        pass  # consumed by the perception/echo-guard wiring (percept track)
+                        pipeline.quiet_until = time.monotonic() + 60.0 * float(msg.get("minutes", 0) or 0)
+                        companion.quiet_until = pipeline.quiet_until
+                    case "camera":
+                        companion.set_camera(bool(msg.get("on")))
+                    case "percept":
+                        for event in companion.percept.update({k: v for k, v in msg.items() if k != "type"}):
+                            if memory is not None and pipeline.session_id:
+                                from backend.memory.archive import ObservationWrite
+                                memory.events.enqueue(ObservationWrite(
+                                    session_id=pipeline.session_id, kind="event", text=str(event.type),
+                                ))
+                        note = companion.percept.to_perception_message()
+                        if note is not None:
+                            await wire.send_json(note.model_dump(mode="json"))
+                    case "playback":
+                        pass  # echo-guard timing is server-side today
                     case "set_session":
                         session_id = await pipeline.set_session(
                             msg.get("session_id"), msg.get("persona")
@@ -305,6 +378,7 @@ async def chat_websocket(websocket: WebSocket):
     finally:
         if getattr(app.state, "active_ws", None) is websocket:
             app.state.active_ws = None
+        initiative_task.cancel()
         if fer_task:
             fer_task.cancel()
             try:

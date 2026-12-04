@@ -145,6 +145,38 @@ async def lifespan(app: FastAPI):
         logger.warning("Piper Tamil model not found at %s — Tamil TTS disabled", settings.piper_tamil_model)
 
     app.state.tts = TTSRouter(kokoro=kokoro, piper_tamil=piper_tamil)
+    from backend.config import voice_settings, percept_settings
+
+    if voice_settings.TTS_PROVIDER == "service":
+        from backend.core.resilience import CircuitBreaker as _CB
+        from backend.core.tts_client import TTSClient
+        from backend.core.tts_hybrid import HybridTTS
+
+        app.state.tts = HybridTTS(
+            TTSClient(
+                voice_settings.TTS_BASE_URL,
+                default_voice=voice_settings.TTS_LYRA_VOICE,
+                first_chunk_timeout_s=voice_settings.TTS_FIRST_CHUNK_TIMEOUT_S,
+                breaker=_CB("tts"),
+            ),
+            router=app.state.tts,
+            fallback=voice_settings.TTS_FALLBACK,
+        )
+        logger.info("TTS: Indic-Mio service at %s (fallback %s)", voice_settings.TTS_BASE_URL, voice_settings.TTS_FALLBACK)
+
+    # Local glance model (SmolVLM2): lazy, so it only loads GPU memory when the camera is used.
+    from backend.core.vlm import create_glance_stage
+
+    try:
+        app.state.glance = create_glance_stage(
+            provider=percept_settings.GLANCE_PROVIDER,
+            allow_cloud_images=percept_settings.GLANCE_ALLOW_CLOUD_IMAGES,
+            vlm_model=percept_settings.VLM_MODEL,
+            vlm_device=percept_settings.VLM_DEVICE,
+        )
+    except Exception as e:
+        logger.warning("Glance stage unavailable (%s): [look] will say it cannot see", e)
+        app.state.glance = None
 
     from backend.core.vad import SileroVAD
 
