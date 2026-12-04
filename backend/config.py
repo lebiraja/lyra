@@ -177,3 +177,21 @@ class MemorySettings(BaseSettings):
 
 
 memory_settings = MemorySettings()
+
+
+# --- percept ---
+
+
+class PerceptSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+
+    GLANCE_PROVIDER: Literal["local_vlm", "off", "brain"] = "local_vlm"
+    GLANCE_ALLOW_CLOUD_IMAGES: bool = False
+    GLANCE_MIN_INTERVAL_S: float = 2.0
+    GLANCE_IDLE_INTERVAL_S: float = 120.0
+    VLM_MODEL: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"
+    VLM_DEVICE: str = "cuda"
+    CAMERA_DEFAULT: Literal["off", "on"] = "off"
+
+
+percept_settings = PerceptSettings()
