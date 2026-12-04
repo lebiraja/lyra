@@ -101,19 +101,19 @@ class _TxLock:
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._owner: asyncio.Task[Any] | None = None
-        self._depth = 0
+        self.depth = 0
 
     async def __aenter__(self) -> None:
         task = asyncio.current_task()
         if self._owner is task:
-            self._depth += 1
+            self.depth += 1
             return
         await self._lock.acquire()
-        self._owner, self._depth = task, 1
+        self._owner, self.depth = task, 1
 
     async def __aexit__(self, *exc: object) -> None:
-        self._depth -= 1
-        if self._depth == 0:
+        self.depth -= 1
+        if self.depth == 0:
             self._owner = None
             self._lock.release()
 
@@ -137,8 +137,12 @@ class Database:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[aiosqlite.Connection]:
-        """One atomic unit: commit on success, roll back on any error or cancellation."""
+        """One atomic unit: commit on success, roll back on any error or cancellation.
+        Called inside another transaction of the same task, it joins that one."""
         async with self._tx:
+            if self._tx.depth > 1:
+                yield self.db
+                return
             await self.db.execute("BEGIN IMMEDIATE")
             try:
                 yield self.db
