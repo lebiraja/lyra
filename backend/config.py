@@ -156,6 +156,7 @@ class MemorySettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
+    MEMORY_JOBS_BRAIN: Literal["api", "local", "off"] = "api"  # same env var as BrainSettings
     ARCHIVE_AUDIO: bool = False  # D-48: raw audio is opt-in
     ARCHIVE_AUDIO_DAYS: int = 365  # 0 = forever
     ARCHIVE_AUDIO_DIR: Path = BASE_DIR / "data" / "audio"
