@@ -1,0 +1,984 @@
+{
+  "client": {
+    "$defs": {
+      "CameraMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "camera",
+            "default": "camera",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "CameraMessage",
+        "type": "object"
+      },
+      "FaceBlendshapes": {
+        "additionalProperties": false,
+        "properties": {
+          "browDown": {
+            "title": "Browdown",
+            "type": "number"
+          },
+          "browUp": {
+            "title": "Browup",
+            "type": "number"
+          },
+          "cheekPuff": {
+            "title": "Cheekpuff",
+            "type": "number"
+          },
+          "eyeClose": {
+            "title": "Eyeclose",
+            "type": "number"
+          },
+          "frown": {
+            "title": "Frown",
+            "type": "number"
+          },
+          "jawOpen": {
+            "title": "Jawopen",
+            "type": "number"
+          },
+          "smile": {
+            "title": "Smile",
+            "type": "number"
+          },
+          "squint": {
+            "title": "Squint",
+            "type": "number"
+          }
+        },
+        "required": [
+          "smile",
+          "frown",
+          "browUp",
+          "browDown",
+          "eyeClose",
+          "jawOpen",
+          "squint",
+          "cheekPuff"
+        ],
+        "title": "FaceBlendshapes",
+        "type": "object"
+      },
+      "HelloMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "camera": {
+            "default": false,
+            "title": "Camera",
+            "type": "boolean"
+          },
+          "lang_pin": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "en",
+              "ta"
+            ],
+            "title": "Lang Pin",
+            "type": "string"
+          },
+          "protocol": {
+            "const": 4,
+            "default": 4,
+            "title": "Protocol",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Session Id"
+          },
+          "type": {
+            "const": "hello",
+            "default": "hello",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "HelloMessage",
+        "type": "object"
+      },
+      "MuteMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "muted": {
+            "title": "Muted",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "mute",
+            "default": "mute",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "muted"
+        ],
+        "title": "MuteMessage",
+        "type": "object"
+      },
+      "PerceptFace": {
+        "additionalProperties": false,
+        "properties": {
+          "bs": {
+            "$ref": "#/$defs/FaceBlendshapes"
+          },
+          "pitch": {
+            "title": "Pitch",
+            "type": "number"
+          },
+          "roll": {
+            "title": "Roll",
+            "type": "number"
+          },
+          "yaw": {
+            "title": "Yaw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "yaw",
+          "pitch",
+          "roll",
+          "bs"
+        ],
+        "title": "PerceptFace",
+        "type": "object"
+      },
+      "PerceptMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "face": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PerceptFace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "motion": {
+            "title": "Motion",
+            "type": "number"
+          },
+          "pose": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PerceptPose"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quality": {
+            "$ref": "#/$defs/PerceptQuality"
+          },
+          "sceneChange": {
+            "title": "Scenechange",
+            "type": "number"
+          },
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "type": {
+            "const": "percept",
+            "default": "percept",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t",
+          "quality",
+          "motion",
+          "sceneChange"
+        ],
+        "title": "PerceptMessage",
+        "type": "object"
+      },
+      "PerceptPose": {
+        "additionalProperties": false,
+        "properties": {
+          "lean": {
+            "title": "Lean",
+            "type": "number"
+          },
+          "slouch": {
+            "title": "Slouch",
+            "type": "number"
+          },
+          "standing": {
+            "title": "Standing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slouch",
+          "lean",
+          "standing"
+        ],
+        "title": "PerceptPose",
+        "type": "object"
+      },
+      "PerceptQuality": {
+        "additionalProperties": false,
+        "properties": {
+          "dropped": {
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "latencyMs": {
+            "title": "Latencyms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fps",
+          "latencyMs",
+          "dropped"
+        ],
+        "title": "PerceptQuality",
+        "type": "object"
+      },
+      "PingMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "type": {
+            "const": "ping",
+            "default": "ping",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
+        ],
+        "title": "PingMessage",
+        "type": "object"
+      },
+      "PlaybackMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_seq": {
+            "minimum": 0,
+            "title": "Chunk Seq",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ended At"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "number"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "playback",
+            "default": "playback",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "chunk_seq",
+          "started_at"
+        ],
+        "title": "PlaybackMessage",
+        "type": "object"
+      },
+      "QuietMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "minimum": 0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "type": {
+            "const": "quiet",
+            "default": "quiet",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes"
+        ],
+        "title": "QuietMessage",
+        "type": "object"
+      },
+      "SetLangMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "enum": [
+              "auto",
+              "en",
+              "ta"
+            ],
+            "title": "Pin",
+            "type": "string"
+          },
+          "type": {
+            "const": "set_lang",
+            "default": "set_lang",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "title": "SetLangMessage",
+        "type": "object"
+      },
+      "UserTextMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "user_text",
+            "default": "user_text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "UserTextMessage",
+        "type": "object"
+      }
+    },
+    "discriminator": {
+      "mapping": {
+        "camera": "#/$defs/CameraMessage",
+        "hello": "#/$defs/HelloMessage",
+        "mute": "#/$defs/MuteMessage",
+        "percept": "#/$defs/PerceptMessage",
+        "ping": "#/$defs/PingMessage",
+        "playback": "#/$defs/PlaybackMessage",
+        "quiet": "#/$defs/QuietMessage",
+        "set_lang": "#/$defs/SetLangMessage",
+        "user_text": "#/$defs/UserTextMessage"
+      },
+      "propertyName": "type"
+    },
+    "oneOf": [
+      {
+        "$ref": "#/$defs/HelloMessage"
+      },
+      {
+        "$ref": "#/$defs/UserTextMessage"
+      },
+      {
+        "$ref": "#/$defs/MuteMessage"
+      },
+      {
+        "$ref": "#/$defs/CameraMessage"
+      },
+      {
+        "$ref": "#/$defs/PerceptMessage"
+      },
+      {
+        "$ref": "#/$defs/SetLangMessage"
+      },
+      {
+        "$ref": "#/$defs/QuietMessage"
+      },
+      {
+        "$ref": "#/$defs/PlaybackMessage"
+      },
+      {
+        "$ref": "#/$defs/PingMessage"
+      }
+    ]
+  },
+  "protocolVersion": 4,
+  "server": {
+    "$defs": {
+      "AssistantDeltaMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "assistant_delta",
+            "default": "assistant_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "text"
+        ],
+        "title": "AssistantDeltaMessage",
+        "type": "object"
+      },
+      "AssistantDoneMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "route": {
+            "enum": [
+              "reflex",
+              "think",
+              "look"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "assistant_done",
+            "default": "assistant_done",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "text",
+          "route"
+        ],
+        "title": "AssistantDoneMessage",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "description": "Structured WebSocket error codes (plan \u00a713).",
+        "enum": [
+          "protocol_mismatch",
+          "session_taken_over",
+          "llm_unavailable",
+          "llm_timeout",
+          "tts_degraded",
+          "hear_failed",
+          "camera_unavailable",
+          "keyframe_timeout",
+          "memory_unavailable",
+          "internal"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "title": "ErrorMessage",
+        "type": "object"
+      },
+      "InitiativeMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "const": "initiative",
+            "default": "initiative",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "InitiativeMessage",
+        "type": "object"
+      },
+      "InterruptedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "interrupted",
+            "default": "interrupted",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id"
+        ],
+        "title": "InterruptedMessage",
+        "type": "object"
+      },
+      "MemoryEventMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "additionalProperties": true,
+            "title": "Item",
+            "type": "object"
+          },
+          "op": {
+            "title": "Op",
+            "type": "string"
+          },
+          "type": {
+            "const": "memory_event",
+            "default": "memory_event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "item"
+        ],
+        "title": "MemoryEventMessage",
+        "type": "object"
+      },
+      "PerceptionMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "attention": {
+            "title": "Attention",
+            "type": "boolean"
+          },
+          "cues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cues"
+          },
+          "face_affect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Face Affect"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "tired": {
+            "title": "Tired",
+            "type": "boolean"
+          },
+          "type": {
+            "const": "perception",
+            "default": "perception",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "present",
+          "attention",
+          "tired"
+        ],
+        "title": "PerceptionMessage",
+        "type": "object"
+      },
+      "PongMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "type": {
+            "const": "pong",
+            "default": "pong",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
+        ],
+        "title": "PongMessage",
+        "type": "object"
+      },
+      "RequestKeyframeMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Turn Id"
+          },
+          "type": {
+            "const": "request_keyframe",
+            "default": "request_keyframe",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RequestKeyframeMessage",
+        "type": "object"
+      },
+      "RouteMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "reflex",
+              "think",
+              "look"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "route",
+            "default": "route",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "mode"
+        ],
+        "title": "RouteMessage",
+        "type": "object"
+      },
+      "SceneMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "type": {
+            "const": "scene",
+            "default": "scene",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SceneMessage",
+        "type": "object"
+      },
+      "SessionMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "profile_version": {
+            "title": "Profile Version",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "session",
+            "default": "session",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "profile_version"
+        ],
+        "title": "SessionMessage",
+        "type": "object"
+      },
+      "StateMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "listening",
+              "transcribing",
+              "generating",
+              "speaking"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "type": {
+            "const": "state",
+            "default": "state",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "StateMessage",
+        "type": "object"
+      },
+      "TraceMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "stages": {
+            "additionalProperties": true,
+            "title": "Stages",
+            "type": "object"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "trace",
+            "default": "trace",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "stages"
+        ],
+        "title": "TraceMessage",
+        "type": "object"
+      },
+      "UserTranscriptMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "lang": {
+            "title": "Lang",
+            "type": "string"
+          },
+          "ratio": {
+            "title": "Ratio",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn_id": {
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "user_transcript",
+            "default": "user_transcript",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "text",
+          "lang",
+          "ratio"
+        ],
+        "title": "UserTranscriptMessage",
+        "type": "object"
+      },
+      "VoiceDegradedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "const": "voice_degraded",
+            "default": "voice_degraded",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "VoiceDegradedMessage",
+        "type": "object"
+      }
+    },
+    "discriminator": {
+      "mapping": {
+        "assistant_delta": "#/$defs/AssistantDeltaMessage",
+        "assistant_done": "#/$defs/AssistantDoneMessage",
+        "error": "#/$defs/ErrorMessage",
+        "initiative": "#/$defs/InitiativeMessage",
+        "interrupted": "#/$defs/InterruptedMessage",
+        "memory_event": "#/$defs/MemoryEventMessage",
+        "perception": "#/$defs/PerceptionMessage",
+        "pong": "#/$defs/PongMessage",
+        "request_keyframe": "#/$defs/RequestKeyframeMessage",
+        "route": "#/$defs/RouteMessage",
+        "scene": "#/$defs/SceneMessage",
+        "session": "#/$defs/SessionMessage",
+        "state": "#/$defs/StateMessage",
+        "trace": "#/$defs/TraceMessage",
+        "user_transcript": "#/$defs/UserTranscriptMessage",
+        "voice_degraded": "#/$defs/VoiceDegradedMessage"
+      },
+      "propertyName": "type"
+    },
+    "oneOf": [
+      {
+        "$ref": "#/$defs/SessionMessage"
+      },
+      {
+        "$ref": "#/$defs/StateMessage"
+      },
+      {
+        "$ref": "#/$defs/UserTranscriptMessage"
+      },
+      {
+        "$ref": "#/$defs/AssistantDeltaMessage"
+      },
+      {
+        "$ref": "#/$defs/AssistantDoneMessage"
+      },
+      {
+        "$ref": "#/$defs/RouteMessage"
+      },
+      {
+        "$ref": "#/$defs/InterruptedMessage"
+      },
+      {
+        "$ref": "#/$defs/RequestKeyframeMessage"
+      },
+      {
+        "$ref": "#/$defs/SceneMessage"
+      },
+      {
+        "$ref": "#/$defs/PerceptionMessage"
+      },
+      {
+        "$ref": "#/$defs/MemoryEventMessage"
+      },
+      {
+        "$ref": "#/$defs/InitiativeMessage"
+      },
+      {
+        "$ref": "#/$defs/VoiceDegradedMessage"
+      },
+      {
+        "$ref": "#/$defs/TraceMessage"
+      },
+      {
+        "$ref": "#/$defs/ErrorMessage"
+      },
+      {
+        "$ref": "#/$defs/PongMessage"
+      }
+    ]
+  }
+}
