@@ -13,7 +13,10 @@ Each phase follows the same workflow:
 - [x] D-23…D-40 technical decisions recorded in `DECISIONS.md`
 - [x] D-41…D-48 (Lyra rename, total recall, user model, human behaviours, one voice, audio opt-in) recorded (2026-11-24)
 - [ ] 👤 Audio archive: keep the default `ARCHIVE_AUDIO=false`, or turn it on (D-48)
-- [ ] 👤 D-1 final VRAM profile: confirmed by G0 (expected Profile A)
+- [x] D-49…D-53 (hybrid POC: API brain, everything else local) recorded (2026-12-04)
+- [ ] 👤 Brain API provider, account and key; confirm no-training/retention terms (B-6)
+- [ ] 👤 Confirm `MEMORY_JOBS_BRAIN=api` for the POC, or choose `off` (B-7)
+- [ ] 👤 D-1 final VRAM profile: confirmed by G0 (expected Profile A for the end state; Profile H for the POC, G0h)
 - [ ] 👤 Lyra voice reference clip chosen (Indic-Mio sample or own clip) at G3
 
 ## 👤 Lebi tasks
@@ -54,7 +57,22 @@ Each phase follows the same workflow:
 - [ ] `make preflight` (foreign GPU processes, free VRAM ≥ 5.7 GB, `FORCE=1`)
 - [ ] **Gate G0 (baseline):** v3 stack + each candidate alone (E4B, Indic-Mio bf16/int8, Qwen3.5-4B) → report
 
-## P2: Brain (§5.1, §6.3–6.5, §7, §13)
+## P2H: Brain interface + local hear/see (POC, D-49…D-53; [hybrid-poc.md](hybrid-poc.md))
+Replaces P2 for the POC. The E4B items in P2 below move to PS.
+- [ ] `backend/core/brain/`: `BrainClient` interface + capability flags (`audio_in`, `image_in`, `extended_thinking`, `prompt_cache`); providers `anthropic`, `openai_compat`, `local_llama`
+- [ ] Streaming, `Deadline`, `CircuitBreaker`, retry/backoff with jitter, spend cap (`BRAIN_DAILY_USD_CAP`), `BRAIN_ENABLED` kill switch
+- [ ] Egress: single outbound path, text-only request builder, `egress_log` (sizes + hashes, never bodies), Notebook Settings totals + last 50 calls; tests: no audio/JPEG/RIFF/embedding bytes in any request, no other outbound HTTP in the backend, key never logged
+- [ ] `HearStage` = Whisper large-v3-turbo + IndicConformer routing (`transcript_first`), emotion2vec+ in parallel; transcript history rule; tests
+- [ ] `GlanceStage` = local VLM (SmolVLM2) with the §7.5 JSON schema; `[look]` asks the VLM and passes text; `GLANCE_PROVIDER` refuses cloud images by default
+- [ ] Control-tag parser, think tier selection (`BRAIN_MODEL_THINK`), 4.5 s deadline + short-answer re-issue, canned ack (E12, E13)
+- [ ] Memory jobs through the utility tier (`BRAIN_MODEL_UTIL`) behind `MEMORY_JOBS_BRAIN` + test for `off`
+- [ ] Fake brain (configurable latency/errors/refusals) + failure tests E8–E14, E28, **E33–E36**
+- [ ] Compose: `llm` behind `--profile local-brain`; Profile H env in `.env.example` (`BRAIN_*`); `.env` never committed
+- [ ] Protocol v4 skeleton (same items as P2 below)
+- [ ] Persona v2 prompt layout unchanged (cache-stable), verified against the provider's prompt cache
+- [ ] **Gate G0h** (VRAM/RAM, S1 POC baseline), **Gate G1h** (local VLM), **Gate G2h** (POC ASR)
+
+## P2: Brain (E4B, local end state; §5.1, §6.3–6.5, §7, §13). In POC mode only the shared items are done in P2H; the rest runs in PS
 - [ ] Pin a llama.cpp `server-cuda` build verified with Gemma 4 audio + mmproj
 - [ ] `make models`: E4B Q4_0 + mmproj Q8_0 (host-side, no host Python)
 - [ ] `llm` command flags exactly as §5.1; measure VRAM (G0 update)
@@ -158,12 +176,25 @@ Each phase follows the same workflow:
 - [ ] shadcn/ui base restyled to the room tokens; `prefers-reduced-motion`; mobile layout
 - [ ] vitest for hooks; Playwright e2e with fake media (Chrome flags + eval WAV)
 
+## P9H: POC soak (hybrid-poc.md §11)
+- [ ] 30-min soak on Profile H with VRAM/RAM sampling
+- [ ] Dialog set, 10 recall probes and the G10 rubric run on the API brain, saved as the **API baseline** in `docs/benchmarks/`
+- [ ] S1 (POC), S2, S6, S7 pass; egress totals reviewed by 👤 Lebi
+
+## PS: Swap-back to a local brain (hybrid-poc.md §6)
+- [ ] `docker compose --profile local-brain up` with `BRAIN_PROVIDER=local_llama`; candidate 1: Gemma 4 E4B (Profile A; re-run G1 and G2, pin a llama.cpp build verified with Gemma 4 audio)
+- [ ] Run the dialog set, recall probes and G10 rubric on the candidate and compare with the API baseline
+- [ ] Candidates 2 and 3 if needed: Qwen3.5-4B text-only (re-measure VRAM with Whisper), Qwen3-4B-Instruct-2507
+- [ ] **Gate G11** (≥ 90% of the baseline, S1 at the v4.0 target, VRAM ≤ 5.9 GB, G10 passes)
+- [ ] DECISIONS entry with the result; `BRAIN_PROVIDER` default switched (or the reason it stays on the API)
+- [ ] Optional: `BRAIN_FALLBACK=local` fail-over test with the API cut
+
 ## P9: Polish + release
 - [ ] AEC behind `AEC_ENABLED`: browser clock stamps on `0x01`/`playback`, WebRTC APM (`pywebrtc_audio`) per the HF `EchoCanceller` design
 - [ ] **Gate G8** → `ALLOW_BARGE_IN=true` only if passed (else documented as half-duplex)
 - [ ] Latency tuning (segmentation, `-c`, quant ladder, hear mode)
 - [ ] Soak script (30 min) with VRAM/RAM sampling
-- [ ] **Gate G7** (S1–S10) and G10 re-run
+- [ ] **Gate G7** (S1–S10 at the v4.0 targets, i.e. after PS) and G10 re-run
 - [ ] Docs synced: architecture.md (v4 replaces v3), API.md, docker.md, README, HANDOVER
 - [ ] VERSIONS: backend 4.0.0, frontend 4.0.0, protocol 4; STATUS entry; tag `v4.0.0`
 - [ ] 👤 Final sign-off

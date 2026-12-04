@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Fully local bilingual (English + Tamil) voice companion called **Lyra** (D-41). It was formerly named Medusa (persona) and Clarity (`clarity-*` containers). Code identifiers still say `medusa`/`clarity` until the P0 rename PR (`docs/v4/rename-lyra.md`). Nothing leaves the machine after the one-time model download.
+Bilingual (English + Tamil) voice companion called **Lyra** (D-41). Today (v3) everything runs locally. The v4 **POC is hybrid (D-49, `docs/v4/hybrid-poc.md`)**: the brain LLM runs through an API, while ASR, voice, emotion, face, embeddings and storage stay local; the brain is swapped for a local model at gate G11, which returns to fully local. It was formerly named Medusa (persona) and Clarity (`clarity-*` containers). Code identifiers still say `medusa`/`clarity` until the P0 rename PR (`docs/v4/rename-lyra.md`). In v3 nothing leaves the machine after the one-time model download; in the POC only brain request text does (egress rules: `hybrid-poc.md` §7).
 
 ## Commands
 

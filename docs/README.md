@@ -15,6 +15,7 @@
 | **[v4/checklist.md](v4/checklist.md)** | **Executable checklist per phase (P0–P9), gates, Lebi tasks** |
 | **[v4/user-model.md](v4/user-model.md)** | **Total-recall archive + five-layer user model: schema `003`, reflection, Notebook, archive API, forget/export/rebuild** |
 | **[v4/persona.md](v4/persona.md)** | **Lyra's persona bible, relationship levels, human behaviours, healthy-companion rules, gate G10** |
+| **[v4/hybrid-poc.md](v4/hybrid-poc.md)** | **POC: API brain + fully local hear/see/voice/emotion; egress rules, swap-back plan, gate G11 (D-49…D-53)** |
 | [v4/rename-lyra.md](v4/rename-lyra.md) | Medusa/Clarity → Lyra code rename (P0), with data-safety rules |
 | [v4/architecture.md](v4/architecture.md) | Target design: two-lane perception, multimodal brain, single voice, memory v4, latency and VRAM budgets |
 | [v4/roadmap.md](v4/roadmap.md) | Phases 0–6 and benchmark gates G0–G7 |

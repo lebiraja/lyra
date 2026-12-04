@@ -127,3 +127,19 @@ Format: `ID · date · status (proposed / accepted / superseded) · decision · 
 - **D-46 Relationship and wellbeing:** familiarity levels 0–4 gate teasing, nicknames and depth. Healthy-companion rules (pro-social, no guilt hooks, a late-night nudge, a social-time signal, a crisis path with Tele-MANAS 14416). New gate **G10** "feels like a friend".
 - **D-47 One voice:** no second voice by default. On TTS failure, a pre-rendered line in Lyra's voice, then text mode (`TTS_FALLBACK=text`); Kokoro/Piper are only opt-in (`kokoro_piper`). Amends D-38 and the G3 fail path, which must keep a single voice.
 - **D-48 Audio archive opt-in:** `ARCHIVE_AUDIO=false` by default; when on, user utterances are stored as Opus in `data/audio/` with retention. Pixels are never stored. Amends S8.
+
+---
+
+## 2026-12-04 — Hybrid POC: API brain, everything else local (D-49…D-53)
+
+**Context:** Lebi: "full edge mode", but for the POC and to build the whole pipeline, use an API for the brain LLM only; ASR, voice, emotion and face stay fully local. After the pipeline is built and tested, swap the brain for a local model and finish. Spec: `docs/v4/hybrid-poc.md`.
+
+- **D-49 Hybrid POC:** until gate G11, the brain runs through an API behind a `BrainClient` interface. This is a deliberate, temporary exception to "no cloud at runtime" (plan §1, §18, S8; user-model §1). The end state stays fully local. Amends D-23 (Gemma 4 E4B as the brain) for the POC only, and the "nothing leaves the machine" lines in D-42.
+- **D-50 Hear and see move local:** the API brain takes text, not audio or pixels. Hearing is Whisper large-v3-turbo + IndicConformer (plan Profile B's hear stage, now the POC default) with `HEAR_MODE=transcript_first`. Scene/activity is a small local VLM (SmolVLM2, `GlanceStage`); `[look]` asks the VLM and passes **text** to the brain. Face, pose, emotion2vec+, Smart Turn, Silero, Indic-Mio and EmbeddingGemma are unchanged. Audio and pixels never leave the laptop (`GLANCE_PROVIDER=local_vlm`).
+- **D-51 Egress rules:** one outbound path (`BrainClient`), text and labels only, an `egress_log` (sizes and hashes, not bodies), a kill switch (`BRAIN_ENABLED`), a separate switch for batch memory jobs (`MEMORY_JOBS_BRAIN`), a spend cap, and the provider's no-training terms recorded when the provider is chosen. These rules are code and tests.
+- **D-52 Brain interface and swap-back:** `BrainClient`, `HearStage` and `GlanceStage` are interfaces with capability flags. The swap procedure (checklist phase PS) runs the dialog set, recall probes and the G10 rubric on both brains. **G11 (swap parity):** local brain ≥ 90% of the API baseline on the dialog rubric, S1 at the v4.0 target, VRAM ≤ 5.9 GB, G10 still passes. Candidates in order: Gemma 4 E4B (Profile A, also re-runs G1/G2) → Qwen3.5-4B text-only → Qwen3-4B-Instruct-2507 (v3's model). The API provider stays as an opt-in provider afterwards.
+- **D-53 POC targets:** S1 relaxed to median ≤ 1.8 s, p90 ≤ 2.8 s [est, measured at G0h]. S2, S5, S6, S7 unchanged; S8 replaced by the egress rules. The v4.0 release (P9) still needs the original targets, so it comes after the swap.
+
+**Consequences:** P2 splits into P2H (interfaces + local hear/see providers) and the E4B-specific work, which moves to the swap phase PS. G1 and G2 re-scope to G1h/G2h (local VLM and POC ASR); the original G1/G2 re-run in PS only if Profile A is tried. The `llm` service moves behind a `local-brain` compose profile. VRAM drops to ~3.6–4.4 GB [est]. New failure rows E33–E36. New blockers B-6 (provider and key) and B-7 (confirm the memory-job egress default).
+
+**Honest cost:** Lebi's words, and over time the text of his archive, go to a third party. The reason is speed of building and testing the pipeline; the mitigation is §7 of the spec and a short POC window.

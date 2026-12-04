@@ -8,9 +8,12 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 | frontend | 2.0.0 | `frontend/package.json` |
 | WS protocol | 3 (implicit) | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 1.4.1 | this file |
+| docs | 1.5.0 | this file |
 
 ## Unreleased
+
+### docs 1.4.1 → 1.5.0 (2026-12-04)
+- Hybrid POC (D-49…D-53): new `docs/v4/hybrid-poc.md`; plan, checklist, DECISIONS, BLOCKERS (B-6, B-7), HANDOVER, user-model, CLAUDE.md, README and the docs index updated.
 
 ### docs 1.4.0 → 1.4.1 (2026-11-24)
 - Added Apache 2.0 `LICENSE` and README License section.
