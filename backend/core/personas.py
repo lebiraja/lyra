@@ -11,7 +11,9 @@ from pathlib import Path
 import yaml
 
 PERSONAS_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "personas"
-DEFAULT_PERSONA = "medusa"
+DEFAULT_PERSONA = "lyra"
+# Persona ids that resolve to another persona (D-41): sessions saved as "medusa" keep working.
+PERSONA_ALIASES: dict[str, str] = {"medusa": "lyra"}
 MEMORY_PLACEHOLDER = "{memory}"
 NO_MEMORY_TEXT = "You haven't talked before yet — this is the first time. Introduce yourself warmly."
 
@@ -55,13 +57,14 @@ class PersonaRegistry:
 
     def get(self, persona_id: str | None) -> Persona:
         """Return the requested persona, or the default if unknown/None."""
-        return self._personas.get(persona_id or "", self._personas[DEFAULT_PERSONA])
+        pid = PERSONA_ALIASES.get(persona_id or "", persona_id or "")
+        return self._personas.get(pid, self._personas[DEFAULT_PERSONA])
 
     def exists(self, persona_id: str) -> bool:
-        return persona_id in self._personas
+        return PERSONA_ALIASES.get(persona_id, persona_id) in self._personas
 
     def list(self) -> list[dict[str, str]]:
-        """Public listing for the frontend picker (Medusa first, then the rest)."""
+        """Public listing for the frontend picker (Lyra first, then the rest)."""
         ordered = sorted(
             self._personas.values(),
             key=lambda p: (p.id != DEFAULT_PERSONA, p.name.lower()),

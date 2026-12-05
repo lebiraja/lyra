@@ -4,22 +4,16 @@ from __future__ import annotations
 
 import logging
 import math
-import re
-from collections import Counter
 from typing import Any
 
 from neo4j import AsyncGraphDatabase
 
 from backend.config import settings
 from backend.memory.interfaces import RetrievedContext
+from backend.memory.text import lexical_score as _score
+from backend.memory.text import tokenize as _tokenize
 
 logger = logging.getLogger(__name__)
-
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
-
-
-def _tokenize(text: str) -> list[str]:
-    return _TOKEN_RE.findall(text.lower())
 
 
 def _embedding(text: str, *, dims: int = 64) -> list[float]:
@@ -28,19 +22,6 @@ def _embedding(text: str, *, dims: int = 64) -> list[float]:
         values[hash(token) % dims] += 1.0
     norm = math.sqrt(sum(value * value for value in values)) or 1.0
     return [round(value / norm, 6) for value in values]
-
-
-def _score(query: str, candidate: str) -> float:
-    q = Counter(_tokenize(query))
-    c = Counter(_tokenize(candidate))
-    if not q or not c:
-        return 0.0
-    dot = sum(q[token] * c[token] for token in q)
-    q_norm = math.sqrt(sum(value * value for value in q.values()))
-    c_norm = math.sqrt(sum(value * value for value in c.values()))
-    if q_norm == 0 or c_norm == 0:
-        return 0.0
-    return dot / (q_norm * c_norm)
 
 
 class Neo4jSemanticMemoryStore:

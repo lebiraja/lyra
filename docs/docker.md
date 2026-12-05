@@ -14,13 +14,17 @@ make up                       # build + start all three services
 Open http://localhost:2000. The first backend start still downloads Whisper and the emotion models; after that no network is needed.
 
 ## Services & ports
-| Service | Container | Host port | Notes |
-|---|---|---|---|
-| llm | clarity-llm | 127.0.0.1:2380 | llama.cpp server, GPU, loads the GGUF in ~30–60 s |
-| backend | clarity-backend |  127.0.0.1:2324 | waits for llm healthcheck; ONNX engines load in ~30 s |
-| frontend | clarity-frontend | 2000 | nginx; the only port meant for the browser |
+| Service | Container | Host port | Profile | Notes |
+|---|---|---|---|---|
+| backend | lyra-backend | 127.0.0.1:2324 | default | FastAPI; brain via API (`BRAIN_*` in `.env`); starts without `llm` |
+| frontend | lyra-frontend | 2000 | default | nginx; the only port meant for the browser |
+| tts | lyra-tts | internal 8081 | `voice` | Indic-Mio TTS; enable with `TTS_PROVIDER=service` |
+| llm | lyra-llm | 127.0.0.1:2380 | `local-brain` | llama.cpp; only for `BRAIN_PROVIDER=local` (swap-back, G11) |
+| neo4j | lyra-neo4j | internal | `memory` | optional semantic graph |
 
-Volumes: `./models/*` mounted read-only; `clarity-data` holds the SQLite db (`medusa.db`); `whisper-cache` holds Hugging Face downloads (Whisper, SER); `./logs` holds `medusa.log` (daily rotation, 30 days).
+Run with profiles: `docker compose --profile voice --profile local-brain up`.
+
+Volumes: `./models/*` mounted read-only; `clarity-data` holds the SQLite db (`lyra.db`, copied from `medusa.db` on first start); `whisper-cache` holds Hugging Face downloads (Whisper, SER); `./logs` holds `lyra.log` (daily rotation, 30 days).
 
 ## Commands
 ```bash

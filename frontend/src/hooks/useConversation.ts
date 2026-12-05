@@ -1,244 +1,622 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { packKeyframeJpeg, packMicPcm16, turnIdHash, unpackBinaryFrame } from '@/lib/binary';
 import {
-  serverEventSchema,
+  BinaryTag,
+  CloseCode,
+  PROTOCOL_VERSION,
+  serverMessageSchema,
+  type ClientMessage,
   type ConversationState,
-  type Message,
-} from '@/types/protocol';
+  type LangPin,
+  type Percept,
+  type RequestKeyframeMessage,
+  type RouteMode,
+  type TraceMessage,
+} from '@/types/protocol.gen';
+import type { PlaybackStamp } from './usePlayback';
 
-const SESSION_KEY = 'medusa.session';
+export const SESSION_KEY = 'lyra.session';
+const LEGACY_SESSION_KEY = 'medusa.session';
+
+const RECONNECT_BACKOFF_MS = [500, 1000, 2000, 4000, 8000] as const;
+
+/** One-time move of the pre-rename key (D-41). */
+function migrateSessionKey(): void {
+  try {
+    const old = localStorage.getItem(LEGACY_SESSION_KEY);
+    if (old === null) return;
+    if (localStorage.getItem(SESSION_KEY) === null) localStorage.setItem(SESSION_KEY, old);
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+  } catch {
+    // ignore storage errors in restricted environments
+  }
+}
+migrateSessionKey();
 
 export interface ChatLine {
   id: string;
+  turnId?: string;
   role: 'user' | 'assistant';
   content: string;
+  lang?: string;
+  route?: RouteMode;
 }
 
-interface Conversation {
-  state: ConversationState;
+export interface MemoryMarginNote {
+  id: string;
+  op: string;
+  label: string;
+  item: Record<string, unknown>;
+  receivedAt: number;
+}
+
+export interface ServerPerceptionSummary {
+  present: boolean;
+  attention: boolean;
+  tired: boolean;
+  face_affect: string | null;
+  cues: string[];
+  receivedAt: number;
+}
+
+export interface ConversationError {
+  code: string;
+  message: string;
+  retryable: boolean;
+}
+
+export type ConnectionStatus =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'closed_reload'
+  | 'closed_taken_over';
+
+export interface Conversation {
+  state: ConversationState | 'idle' | 'connecting';
+  connectionStatus: ConnectionStatus;
   lines: ChatLine[];
-  /** Assistant text currently streaming in (not yet in `lines`). */
   streaming: string;
+  activeTurnId: string | null;
+  activeRoute: RouteMode | null;
   sessionId: string | null;
-  persona: string | null;
-  error: string | null;
-  currentEmotion: { label: string; confidence: number } | null;
-  /** Connect and open a brand-new conversation under the given persona. */
-  start: (persona: string) => void;
+  profileVersion: number | null;
+  langPin: LangPin;
+  detectedLang: { lang: string; ratio: number } | null;
+  quietMinutes: number;
+  voiceDegradedReason: string | null;
+  sceneNote: { note: string; receivedAt: number } | null;
+  serverPerception: ServerPerceptionSummary | null;
+  memoryNotes: MemoryMarginNote[];
+  traces: TraceMessage[];
+  rttMs: number | null;
+  error: ConversationError | null;
+  banner: string | null;
+  connect: (opts?: { sessionId?: string | null; camera?: boolean; langPin?: LangPin }) => void;
+  disconnect: () => void;
   sendAudio: (pcm: ArrayBuffer) => void;
+  sendKeyframe: (jpeg: ArrayBuffer) => void;
+  sendPercept: (percept: Omit<Percept, 'type'>) => void;
   sendText: (text: string) => void;
   setMuted: (muted: boolean) => void;
-  /** Open an existing saved conversation (keeps its persona) or null for fresh-default. */
-  switchSession: (sessionId: string | null, persona?: string) => Promise<void>;
-  sendVideoFrame: (base64: string) => void;
+  setCamera: (on: boolean) => void;
+  setLang: (pin: LangPin) => void;
+  setQuiet: (minutes: number) => void;
+  sendPlayback: (stamp: PlaybackStamp) => void;
+  sendPing: () => void;
+  switchSession: (sessionId: string | null) => Promise<void>;
 }
 
-interface ConversationCallbacks {
-  onAudio: (pcm: ArrayBuffer) => void;
+export interface ConversationCallbacks {
+  onAudio: (pcm: ArrayBuffer, meta: { turnId?: string; chunkSeq: number; turnHash: number | null }) => void;
   onInterrupted: () => void;
+  onRequestKeyframe?: (req: RequestKeyframeMessage) => void;
+  wsFactory?: (url: string) => WebSocket;
 }
 
-let lineId = 0;
-const nextId = () => `line-${++lineId}`;
+let lineSeq = 0;
+const nextLineId = () => `line-${++lineSeq}`;
 
-export function useConversation({ onAudio, onInterrupted }: ConversationCallbacks): Conversation {
-  const [state, setState] = useState<ConversationState>('idle');
+export function useConversation({
+  onAudio,
+  onInterrupted,
+  onRequestKeyframe,
+  wsFactory,
+}: ConversationCallbacks): Conversation {
+  const [state, setState] = useState<ConversationState | 'idle' | 'connecting'>('idle');
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [streaming, setStreaming] = useState('');
+  const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
+  const [activeRoute, setActiveRoute] = useState<RouteMode | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [persona, setPersona] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [currentEmotion, setCurrentEmotion] = useState<{ label: string; confidence: number } | null>(null);
+  const [profileVersion, setProfileVersion] = useState<number | null>(null);
+  const [langPin, setLangPinState] = useState<LangPin>('auto');
+  const [detectedLang, setDetectedLang] = useState<{ lang: string; ratio: number } | null>(null);
+  const [quietMinutes, setQuietMinutes] = useState(0);
+  const [voiceDegradedReason, setVoiceDegradedReason] = useState<string | null>(null);
+  const [sceneNote, setSceneNote] = useState<{ note: string; receivedAt: number } | null>(null);
+  const [serverPerception, setServerPerception] = useState<ServerPerceptionSummary | null>(null);
+  const [memoryNotes, setMemoryNotes] = useState<MemoryMarginNote[]>([]);
+  const [traces, setTraces] = useState<TraceMessage[]>([]);
+  const [rttMs, setRttMs] = useState<number | null>(null);
+  const [error, setError] = useState<ConversationError | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectRef = useRef<number | undefined>(undefined);
-  const callbacksRef = useRef({ onAudio, onInterrupted });
-  callbacksRef.current = { onAudio, onInterrupted };
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const intentionalCloseRef = useRef(false);
+
+  const callbacksRef = useRef({ onAudio, onInterrupted, onRequestKeyframe, wsFactory });
+  callbacksRef.current = { onAudio, onInterrupted, onRequestKeyframe, wsFactory };
+
   const streamingRef = useRef('');
-  // What to open once the socket is ready. {session_id, persona}.
-  const pendingRef = useRef<{ session_id: string | null; persona: string | null }>({
+  const activeTurnIdRef = useRef<string | null>(null);
+  const interruptedHashesRef = useRef<Set<number>>(new Set());
+  const micSeqRef = useRef(0);
+  const keyframeSeqRef = useRef(0);
+
+  const helloOptsRef = useRef<{ session_id: string | null; camera: boolean; lang_pin: LangPin }>({
     session_id: null,
-    persona: null,
+    camera: false,
+    lang_pin: 'auto',
   });
+
+  const sendJson = useCallback((msg: ClientMessage) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  }, []);
 
   const loadHistory = useCallback(async (id: string) => {
     try {
-      const messages: Message[] = await api.getMessages(id);
-      setLines(messages.map((m) => ({ id: nextId(), role: m.role, content: m.content })));
+      const messages = await api.getMessages(id);
+      setLines(
+        messages.map((m) => ({
+          id: m.id ?? nextLineId(),
+          role: m.role,
+          content: m.content,
+          lang: m.lang,
+        }))
+      );
     } catch {
       setLines([]);
     }
   }, []);
 
-  const connect = useCallback(() => {
+  const openSocket = useCallback(() => {
     const existing = wsRef.current;
     if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) {
       return;
     }
+
+    intentionalCloseRef.current = false;
     setState('connecting');
+    setConnectionStatus(reconnectAttemptRef.current > 0 ? 'reconnecting' : 'connecting');
 
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws/chat`);
+    const url = `${proto}://${window.location.host}/ws/chat`;
+    const ws = callbacksRef.current.wsFactory
+      ? callbacksRef.current.wsFactory(url)
+      : new WebSocket(url);
     ws.binaryType = 'arraybuffer';
     wsRef.current = ws;
 
     ws.onopen = () => {
+      reconnectAttemptRef.current = 0;
+      setConnectionStatus('connected');
       setError(null);
-      const pending = pendingRef.current;
-      // Reconnect with no explicit intent → resume last saved session.
-      const session_id = pending.session_id ?? localStorage.getItem(SESSION_KEY);
-      ws.send(
-        JSON.stringify({ type: 'set_session', session_id, persona: pending.persona })
-      );
+      setBanner(null);
+
+      let storedSession: string | null = null;
+      try {
+        storedSession = localStorage.getItem(SESSION_KEY);
+      } catch {
+        storedSession = null;
+      }
+
+      const opts = helloOptsRef.current;
+      const hello: ClientMessage = {
+        type: 'hello',
+        protocol: PROTOCOL_VERSION,
+        session_id: opts.session_id ?? storedSession,
+        camera: opts.camera,
+        lang_pin: opts.lang_pin,
+      };
+      ws.send(JSON.stringify(hello));
     };
 
     ws.onmessage = (event: MessageEvent) => {
       if (event.data instanceof ArrayBuffer) {
-        callbacksRef.current.onAudio(event.data);
+        try {
+          const frame = unpackBinaryFrame(event.data);
+          if (frame.tag === BinaryTag.TTS_PCM16) {
+            if (frame.turnHash !== null && interruptedHashesRef.current.has(frame.turnHash)) {
+              return; // Drop stale 0x02 audio after `interrupted`
+            }
+            callbacksRef.current.onAudio(frame.payload, {
+              turnId: activeTurnIdRef.current ?? undefined,
+              chunkSeq: Number(frame.seq),
+              turnHash: frame.turnHash,
+            });
+          }
+        } catch {
+          // Ignore malformed binary frame
+        }
         return;
       }
-      const parsed = serverEventSchema.safeParse(JSON.parse(event.data as string));
+
+      let rawJson: unknown;
+      try {
+        rawJson = JSON.parse(event.data as string);
+      } catch {
+        return;
+      }
+
+      const parsed = serverMessageSchema.safeParse(rawJson);
       if (!parsed.success) return;
       const msg = parsed.data;
 
       switch (msg.type) {
         case 'session':
           setSessionId(msg.session_id);
-          if (msg.persona) setPersona(msg.persona);
-          localStorage.setItem(SESSION_KEY, msg.session_id);
+          setProfileVersion(msg.profile_version);
+          helloOptsRef.current.session_id = msg.session_id;
+          try {
+            localStorage.setItem(SESSION_KEY, msg.session_id);
+          } catch {
+            // ignore storage errors
+          }
           void loadHistory(msg.session_id);
           break;
+
         case 'state':
           setState(msg.state);
           break;
+
         case 'user_transcript':
-          setCurrentEmotion(null); // Reset emotion state on new user speech
-          setLines((prev) => [...prev, { id: nextId(), role: 'user', content: msg.text }]);
+          setDetectedLang({ lang: msg.lang, ratio: msg.ratio });
+          setLines((prev) => [
+            ...prev,
+            {
+              id: nextLineId(),
+              turnId: msg.turn_id,
+              role: 'user',
+              content: msg.text,
+              lang: msg.lang,
+            },
+          ]);
           break;
+
         case 'assistant_delta':
-        case 'assistant_greeting':
+          activeTurnIdRef.current = msg.turn_id;
+          setActiveTurnId(msg.turn_id);
           streamingRef.current += msg.text;
           setStreaming(streamingRef.current);
           break;
+
         case 'assistant_done':
           streamingRef.current = '';
           setStreaming('');
-          setLines((prev) => [...prev, { id: nextId(), role: 'assistant', content: msg.text }]);
+          activeTurnIdRef.current = msg.turn_id;
+          setActiveTurnId(msg.turn_id);
+          setActiveRoute(msg.route);
+          setLines((prev) => [
+            ...prev,
+            {
+              id: nextLineId(),
+              turnId: msg.turn_id,
+              role: 'assistant',
+              content: msg.text,
+              route: msg.route,
+            },
+          ]);
           break;
+
+        case 'route':
+          activeTurnIdRef.current = msg.turn_id;
+          setActiveTurnId(msg.turn_id);
+          setActiveRoute(msg.mode);
+          break;
+
         case 'interrupted':
+          interruptedHashesRef.current.add(turnIdHash(msg.turn_id));
           if (streamingRef.current) {
             const partial = streamingRef.current;
-            setLines((prev) => [...prev, { id: nextId(), role: 'assistant', content: partial }]);
+            setLines((prev) => [
+              ...prev,
+              { id: nextLineId(), turnId: msg.turn_id, role: 'assistant', content: partial },
+            ]);
           }
           streamingRef.current = '';
           setStreaming('');
           callbacksRef.current.onInterrupted();
           break;
-        case 'emotion':
-          setCurrentEmotion({ label: msg.label, confidence: msg.confidence });
+
+        case 'request_keyframe':
+          callbacksRef.current.onRequestKeyframe?.(msg);
           break;
+
+        case 'scene':
+          setSceneNote({ note: msg.note, receivedAt: Date.now() });
+          break;
+
+        case 'perception':
+          setServerPerception({
+            present: msg.present,
+            attention: msg.attention,
+            tired: msg.tired,
+            face_affect: msg.face_affect ?? null,
+            cues: msg.cues ?? [],
+            receivedAt: Date.now(),
+          });
+          break;
+
+        case 'memory_event': {
+          const itemObj = msg.item;
+          const label =
+            typeof itemObj.label === 'string'
+              ? itemObj.label
+              : typeof itemObj.text === 'string'
+                ? itemObj.text
+                : typeof itemObj.object === 'string'
+                  ? itemObj.object
+                  : msg.op;
+          setMemoryNotes((prev) => [
+            {
+              id: typeof itemObj.id === 'string' ? itemObj.id : nextLineId(),
+              op: msg.op,
+              label,
+              item: itemObj,
+              receivedAt: Date.now(),
+            },
+            ...prev.slice(0, 9),
+          ]);
+          break;
+        }
+
+        case 'initiative':
+          setBanner(msg.reason);
+          break;
+
+        case 'voice_degraded':
+          setVoiceDegradedReason(msg.reason);
+          break;
+
+        case 'trace':
+          setTraces((prev) => [msg, ...prev.slice(0, 19)]);
+          break;
+
         case 'error':
-          setError(msg.message);
+          setError({ code: msg.code, message: msg.message, retryable: msg.retryable });
+          break;
+
+        case 'pong':
+          setRttMs(Math.max(0, Math.round(performance.now() - msg.t)));
           break;
       }
     };
 
-    ws.onclose = () => {
-      setState('idle');
-      if (wsRef.current === ws) {
-        reconnectRef.current = window.setTimeout(connect, 2000);
+    ws.onclose = (ev: CloseEvent) => {
+      wsRef.current = null;
+
+      if (ev.code === CloseCode.PROTOCOL_MISMATCH) {
+        setConnectionStatus('closed_reload');
+        setState('idle');
+        setBanner('app updated, reload');
+        return;
       }
+      if (ev.code === CloseCode.TAKEN_OVER) {
+        setConnectionStatus('closed_taken_over');
+        setState('idle');
+        setBanner('moved to another tab');
+        return;
+      }
+      if (intentionalCloseRef.current || ev.code === 1000) {
+        setConnectionStatus('idle');
+        setState('idle');
+        return;
+      }
+
+      // E3: backoff 0.5 -> 1 -> 2 -> 4 -> 8 s resuming session_id
+      const attempt = reconnectAttemptRef.current;
+      const delay = RECONNECT_BACKOFF_MS[Math.min(attempt, RECONNECT_BACKOFF_MS.length - 1)];
+      reconnectAttemptRef.current = attempt + 1;
+      setConnectionStatus('reconnecting');
+      setBanner('reconnecting…');
+
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      reconnectTimerRef.current = setTimeout(() => {
+        reconnectTimerRef.current = null;
+        openSocket();
+      }, delay);
     };
   }, [loadHistory]);
 
   useEffect(() => {
     return () => {
-      clearTimeout(reconnectRef.current);
-      const ws = wsRef.current;
-      wsRef.current = null;
-      ws?.close(1000);
+      intentionalCloseRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      wsRef.current?.close(1000);
     };
+  }, []);
+
+  const connect = useCallback(
+    (opts?: { sessionId?: string | null; camera?: boolean; langPin?: LangPin }) => {
+      if (opts?.sessionId !== undefined) {
+        helloOptsRef.current.session_id = opts.sessionId;
+      }
+      if (opts?.camera !== undefined) {
+        helloOptsRef.current.camera = opts.camera;
+      }
+      if (opts?.langPin !== undefined) {
+        helloOptsRef.current.lang_pin = opts.langPin;
+        setLangPinState(opts.langPin);
+      }
+      reconnectAttemptRef.current = 0;
+      openSocket();
+    },
+    [openSocket]
+  );
+
+  const disconnect = useCallback(() => {
+    intentionalCloseRef.current = true;
+    if (reconnectTimerRef.current !== null) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    wsRef.current?.close(1000);
+    wsRef.current = null;
+    setConnectionStatus('idle');
+    setState('idle');
   }, []);
 
   const sendAudio = useCallback((pcm: ArrayBuffer) => {
     const ws = wsRef.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(pcm);
-  }, []);
-
-  const sendVideoFrame = useCallback((base64: string) => {
-    const ws = wsRef.current;
-    if (ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'video_frame', data: base64 }));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      const seq = ++micSeqRef.current;
+      ws.send(packMicPcm16(seq, pcm));
     }
   }, []);
 
-  const sendText = useCallback((text: string) => {
+  const sendKeyframe = useCallback((jpeg: ArrayBuffer) => {
     const ws = wsRef.current;
-    if (ws?.readyState === WebSocket.OPEN && text.trim()) {
-      ws.send(JSON.stringify({ type: 'user_text', text: text.trim() }));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      const seq = ++keyframeSeqRef.current;
+      ws.send(packKeyframeJpeg(seq, jpeg));
     }
   }, []);
 
-  const setMuted = useCallback((muted: boolean) => {
-    wsRef.current?.send(JSON.stringify({ type: 'mute', muted }));
-  }, []);
-
-  const start = useCallback(
-    (chosenPersona: string) => {
-      pendingRef.current = { session_id: null, persona: chosenPersona };
-      localStorage.removeItem(SESSION_KEY); // fresh conversation, don't resume
-      streamingRef.current = '';
-      setStreaming('');
-      setLines([]);
-      setCurrentEmotion(null);
-      const ws = wsRef.current;
-      if (ws?.readyState === WebSocket.OPEN) {
-        // Socket already open (e.g. picking a new persona mid-session): send now.
-        ws.send(JSON.stringify({ type: 'set_session', session_id: null, persona: chosenPersona }));
-      } else {
-        connect();
-      }
+  const sendPercept = useCallback(
+    (percept: Omit<Percept, 'type'>) => {
+      sendJson({ type: 'percept', ...percept });
     },
-    [connect]
+    [sendJson]
   );
 
+  const sendText = useCallback(
+    (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      sendJson({ type: 'user_text', text: trimmed });
+    },
+    [sendJson]
+  );
+
+  const setMuted = useCallback(
+    (muted: boolean) => {
+      sendJson({ type: 'mute', muted });
+    },
+    [sendJson]
+  );
+
+  const setCamera = useCallback(
+    (on: boolean) => {
+      helloOptsRef.current.camera = on;
+      sendJson({ type: 'camera', on });
+    },
+    [sendJson]
+  );
+
+  const setLang = useCallback(
+    (pin: LangPin) => {
+      helloOptsRef.current.lang_pin = pin;
+      setLangPinState(pin);
+      sendJson({ type: 'set_lang', pin });
+    },
+    [sendJson]
+  );
+
+  const setQuiet = useCallback(
+    (minutes: number) => {
+      const clamped = Math.max(0, Math.round(minutes));
+      setQuietMinutes(clamped);
+      sendJson({ type: 'quiet', minutes: clamped });
+    },
+    [sendJson]
+  );
+
+  const sendPlayback = useCallback(
+    (stamp: PlaybackStamp) => {
+      sendJson({ type: 'playback', ...stamp });
+    },
+    [sendJson]
+  );
+
+  const sendPing = useCallback(() => {
+    sendJson({ type: 'ping', t: performance.now() });
+  }, [sendJson]);
+
   const switchSession = useCallback(
-    async (id: string | null, chosenPersona?: string) => {
+    async (newSessionId: string | null) => {
+      helloOptsRef.current.session_id = newSessionId;
+      try {
+        if (newSessionId === null) {
+          localStorage.removeItem(SESSION_KEY);
+        } else {
+          localStorage.setItem(SESSION_KEY, newSessionId);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setLines([]);
       streamingRef.current = '';
       setStreaming('');
-      setLines([]);
-      setCurrentEmotion(null);
-      pendingRef.current = { session_id: id, persona: chosenPersona ?? null };
-      if (id) {
-        localStorage.setItem(SESSION_KEY, id);
-      } else {
-        localStorage.removeItem(SESSION_KEY);
+      setSessionId(newSessionId);
+
+      intentionalCloseRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
       }
-      const ws = wsRef.current;
-      if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(
-          JSON.stringify({ type: 'set_session', session_id: id, persona: chosenPersona ?? null })
-        );
-      } else {
-        connect();
-      }
+      wsRef.current?.close(1000);
+      wsRef.current = null;
+      reconnectAttemptRef.current = 0;
+      openSocket();
     },
-    [connect]
+    [openSocket]
   );
 
   return {
     state,
+    connectionStatus,
     lines,
     streaming,
+    activeTurnId,
+    activeRoute,
     sessionId,
-    persona,
+    profileVersion,
+    langPin,
+    detectedLang,
+    quietMinutes,
+    voiceDegradedReason,
+    sceneNote,
+    serverPerception,
+    memoryNotes,
+    traces,
+    rttMs,
     error,
-    currentEmotion,
-    start,
+    banner,
+    connect,
+    disconnect,
     sendAudio,
+    sendKeyframe,
+    sendPercept,
     sendText,
     setMuted,
+    setCamera,
+    setLang,
+    setQuiet,
+    sendPlayback,
+    sendPing,
     switchSession,
-    sendVideoFrame,
   };
 }

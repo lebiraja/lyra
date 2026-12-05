@@ -12,7 +12,7 @@ from typing import Any, Protocol, runtime_checkable
 
 @runtime_checkable
 class ConversationStore(Protocol):
-    async def create_session(self, persona: str = "medusa") -> str: ...
+    async def create_session(self, persona: str = "lyra") -> str: ...
     async def session_exists(self, session_id: str) -> bool: ...
     async def get_session_persona(self, session_id: str) -> str | None: ...
     async def list_sessions(self) -> list[dict[str, Any]]: ...
@@ -146,3 +146,24 @@ class ContextAssembler(Protocol):
         emotion_state: Any | None = None,
         emotion_confidence_threshold: float = 0.3,
     ) -> list[dict[str, str]]: ...
+
+
+@runtime_checkable
+class UtilityLLM(Protocol):
+    """Schema-constrained JSON completion for background memory jobs. The brain track implements
+    it (BrainClient, slot 1 or the API); memory never talks to a model any other way."""
+
+    async def utility_json(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, Any],
+        *,
+        purpose: str,
+    ) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class GraphWriter(Protocol):
+    """Runs one Cypher statement. Statements are idempotent MERGEs keyed by SQLite ids."""
+
+    async def run(self, cypher: str, params: dict[str, Any]) -> None: ...

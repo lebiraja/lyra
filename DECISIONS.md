@@ -143,3 +143,15 @@ Format: `ID · date · status (proposed / accepted / superseded) · decision · 
 **Consequences:** P2 splits into P2H (interfaces + local hear/see providers) and the E4B-specific work, which moves to the swap phase PS. G1 and G2 re-scope to G1h/G2h (local VLM and POC ASR); the original G1/G2 re-run in PS only if Profile A is tried. The `llm` service moves behind a `local-brain` compose profile. VRAM drops to ~3.6–4.4 GB [est]. New failure rows E33–E36. New blockers B-6 (provider and key) and B-7 (confirm the memory-job egress default).
 
 **Honest cost:** Lebi's words, and over time the text of his archive, go to a third party. The reason is speed of building and testing the pipeline; the mitigation is §7 of the spec and a short POC window.
+
+## D-54 — One PR for the whole v4 hybrid POC (2026-12-05)
+Lebi asked for P0–P9 plus swap-back prep in a single PR instead of one per phase. Built by parallel tracks (brain, voice, UI, percept, friend, eval) merged into `feat/lyra-v4-hybrid`. **Deviation:** the per-phase "small, independently green PR" rule is waived; review is by track (see PR body). Hardware/human gates (G0h…G11, soak, blind A/B, 50-clip labelling) cannot be passed unattended and stay open in `docs/v4/checklist.md`.
+
+## D-55 — `<now>` rides in the final user message (2026-12-05)
+The volatile block is prefixed to the current user turn rather than sent as a second system message, so the system prompt and history stay byte-identical for prompt caching and hosted APIs that reject mid-conversation system messages still work. Fixes audit §3.2.
+
+## D-56 — TTS provider is opt-in (2026-12-05)
+`TTS_PROVIDER=local` (Kokoro/Piper) stays the default; `service` switches to the Indic-Mio container via `HybridTTS` with Kokoro/Piper fallback. Keeps the POC runnable before the voice model is downloaded and licence-checked.
+
+## D-57 — Embedder: multilingual-e5-small for the POC (2026-12-05)
+EmbeddingGemma needs sentence-transformers ≥ 5 and transformers ≥ 4.56 (gated), which would move the image off transformers 4.47 used by the SER model. POC uses `intfloat/multilingual-e5-small` (384-d, Tamil-capable) with sentence-transformers 3.3.1; `EMBEDDING_MODEL`/`EMBEDDING_DIM` are config. Revisit at the swap. Also: standalone `docker-compose.v4.yml` (backend + frontend only), Piper Tamil from `Jeyaram-K/piper-tamil-voices`, `BRAIN_UTIL_TIMEOUT_S=25` for background JSON jobs, embedder failures back off 5 min.

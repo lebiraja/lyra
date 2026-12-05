@@ -1,4 +1,4 @@
-.PHONY: models up down build logs test test-smoke lint dev clean
+.PHONY: models up down build logs test test-smoke lint dev clean preflight
 
 # One-time model download (~3 GB into ./models/). Whisper + emotion models auto-download on first backend start.
 models:
@@ -18,16 +18,20 @@ logs:
 
 # Unit + protocol tests (fake engines, fast). Source is bind-mounted so no rebuild is needed after edits.
 test:
-	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro backend pytest -q
+	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro -v ./config:/app/config:ro backend pytest -q
 
 # Smoke tests against real ONNX models (needs `make models` first)
 test-smoke:
-	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro backend pytest -q -m smoke
+	docker compose run --rm --no-deps -v ./backend:/app/backend -v ./tests:/app/tests -v ./scripts:/app/scripts:ro -v ./config:/app/config:ro backend pytest -q -m smoke
 
 # Pyflakes (ruff) on backend + tests; TypeScript strict check on the frontend
 lint:
 	uvx ruff@0.14.0 check backend tests
 	cd frontend && npx tsc --noEmit
+
+# Refuse to start when another process holds the GPU (FORCE=1 overrides; Profile H needs ~4.7 GB free)
+preflight:
+	bash scripts/preflight.sh
 
 # Frontend dev server (vite) against a running backend
 dev:

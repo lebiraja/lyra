@@ -2,11 +2,15 @@
 
 import re
 
-_BOUNDARY = re.compile(r"([.!?…]+[\"')\]]?)(\s|$)")
+_BOUNDARY = re.compile(r"([.!?…\u0964\u0965]+[\"')\]]?)(\s|$)")
+_CLAUSE_BOUNDARY = re.compile(r"([,;—:.!?…\u0964\u0965]+[\"')\]]?)(\s+)")
 _ABBREVIATIONS = {"mr.", "mrs.", "ms.", "dr.", "st.", "e.g.", "i.e.", "vs.", "etc."}
 
 MIN_CHUNK_CHARS = 12
 MAX_CHUNK_CHARS = 300
+CLAUSE_MAX_CHUNK_CHARS = 220
+FIRST_CHUNK_MIN_WORDS = 3
+FIRST_CHUNK_MAX_WORDS = 9
 
 # Markdown the LLM sometimes emits despite the prompt — TTS would read it literally.
 _EMPHASIS = re.compile(r"(\*{1,3}|_{1,3}|`+)(.+?)\1", re.DOTALL)
@@ -53,36 +57,91 @@ def clean_for_speech(text: str) -> str:
 class SentenceSegmenter:
     """Feed deltas, get back complete sentences as soon as they exist."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        clause_first: bool = False,
+        first_chunk_min_words: int = FIRST_CHUNK_MIN_WORDS,
+        first_chunk_max_words: int = FIRST_CHUNK_MAX_WORDS,
+        max_chunk_chars: int = MAX_CHUNK_CHARS,
+    ) -> None:
         self._pending = ""
+        self._clause_first = clause_first
+        self._first_chunk_min_words = first_chunk_min_words
+        self._first_chunk_max_words = first_chunk_max_words
+        self._max_chunk_chars = max_chunk_chars
+        self._first_chunk_emitted = False
 
     def feed(self, delta: str) -> list[str]:
         self._pending += delta
         out: list[str] = []
 
-        while True:
-            match = self._find_boundary(self._pending)
-            if match is None:
-                break
-            sentence, rest = match
-            out.append(sentence.strip())
-            self._pending = rest
+        if self._clause_first and not self._first_chunk_emitted:
+            first = self._try_first_chunk()
+            if first is not None:
+                out.append(first)
+                self._first_chunk_emitted = True
+
+        if not self._clause_first or self._first_chunk_emitted:
+            while True:
+                match = self._find_boundary(self._pending)
+                if match is None:
+                    break
+                sentence, rest = match
+                out.append(sentence.strip())
+                self._pending = rest
 
         # Safety valve: never let a chunk grow unbounded (TTS quality + latency)
-        if len(self._pending) > MAX_CHUNK_CHARS:
-            cut = self._pending.rfind(",", 0, MAX_CHUNK_CHARS)
+        if len(self._pending) > self._max_chunk_chars:
+            cut = -1
+            for sep in (",", ";", "—", ":"):
+                pos = self._pending.rfind(sep, 0, self._max_chunk_chars)
+                if pos > cut:
+                    cut = pos
             if cut == -1:
-                cut = self._pending.rfind(" ", 0, MAX_CHUNK_CHARS)
+                cut = self._pending.rfind(" ", 0, self._max_chunk_chars)
             if cut > MIN_CHUNK_CHARS:
                 out.append(self._pending[: cut + 1].strip())
                 self._pending = self._pending[cut + 1 :]
+                if self._clause_first:
+                    self._first_chunk_emitted = True
 
         return [s for s in out if s]
 
     def flush(self) -> list[str]:
         rest = self._pending.strip()
         self._pending = ""
+        if rest and self._clause_first:
+            self._first_chunk_emitted = True
         return [rest] if rest else []
+
+    def _try_first_chunk(self) -> str | None:
+        text = self._pending
+        # 1. Clause or sentence boundary once >= first_chunk_min_words words exist
+        for m in _CLAUSE_BOUNDARY.finditer(text):
+            end = m.end(1)
+            candidate = text[:end].strip()
+            words = candidate.split()
+            if len(words) < self._first_chunk_min_words:
+                continue
+            last_word = words[-1].lower()
+            if last_word in _ABBREVIATIONS:
+                continue
+            if len(words) <= self._first_chunk_max_words:
+                self._pending = text[m.end() :].lstrip()
+                return candidate
+
+        # 2. Hard word-count cut at first_chunk_max_words (wait for whitespace after Nth word)
+        word_spans = list(re.finditer(r"\S+", text))
+        if len(word_spans) > self._first_chunk_max_words or (
+            len(word_spans) == self._first_chunk_max_words and text[-1:].isspace()
+        ):
+            cut_end = word_spans[self._first_chunk_max_words - 1].end()
+            candidate = text[:cut_end].strip()
+            self._pending = text[cut_end:].lstrip()
+            return candidate
+
+        return None
 
     def _find_boundary(self, text: str) -> tuple[str, str] | None:
         for m in _BOUNDARY.finditer(text):
@@ -95,3 +154,15 @@ class SentenceSegmenter:
                 continue
             return candidate, text[end:].lstrip()
         return None
+
+
+class ClauseSegmenter(SentenceSegmenter):
+    """v4 segmenter: fast <=9-word clause-aware first chunk, then sentence boundaries."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            clause_first=True,
+            first_chunk_min_words=FIRST_CHUNK_MIN_WORDS,
+            first_chunk_max_words=FIRST_CHUNK_MAX_WORDS,
+            max_chunk_chars=CLAUSE_MAX_CHUNK_CHARS,
+        )

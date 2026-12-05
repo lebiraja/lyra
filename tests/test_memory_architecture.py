@@ -45,7 +45,7 @@ async def test_hybrid_context_assembler_injects_semantic_memory(db):
     assembler = HybridContextAssembler(db, retriever, llm_max_tokens=400)
     messages = await assembler.assemble(
         session_id=session_id,
-        persona_id="medusa",
+        persona_id="lyra",
         system_prompt="You are a mentor.",
         query="Where do I work?",
         budget_tokens=8192,
@@ -76,3 +76,15 @@ async def test_pipeline_records_structured_events(make_pipeline, db):
 
     artifacts = await db.list_memory_artifacts(session_id=pipeline.session_id, limit=20)
     assert artifacts
+
+
+async def test_retriever_does_not_inject_rolling_summaries(db):
+    """Audit 3.3: summaries already fill the persona prompt's {memory} slot."""
+    session_id = await db.create_session()
+    await db.save_memory("lyra", session_id, "Talked about the Ooty trip.")
+
+    ctx = await HybridMemoryRetriever(db).retrieve(
+        session_id=session_id, persona_id="lyra", query="trip"
+    )
+
+    assert "Talked about the Ooty trip." not in ctx.semantic_memories

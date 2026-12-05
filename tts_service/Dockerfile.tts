@@ -1,0 +1,20 @@
+FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.12 python3-pip libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY tts_service/requirements-tts.txt /app/requirements-tts.txt
+RUN pip3 install --no-cache-dir -r /app/requirements-tts.txt
+
+COPY tts_service /app/tts_service
+
+EXPOSE 8081
+
+CMD ["uvicorn", "tts_service.app:app", "--host", "0.0.0.0", "--port", "8081"]

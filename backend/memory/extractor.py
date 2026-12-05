@@ -8,19 +8,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from backend.memory.interfaces import ConversationMemoryStore, SemanticGraphStore
+from backend.memory.text import slug as _slug
 
 logger = logging.getLogger(__name__)
 
 _WHITESPACE_RE = re.compile(r"\s+")
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
 def _normalize(text: str) -> str:
     return _WHITESPACE_RE.sub(" ", text.strip())
-
-
-def _slug(text: str) -> str:
-    return "-".join(_TOKEN_RE.findall(text.lower()))[:80]
 
 
 def _sentence_candidates(text: str) -> list[str]:

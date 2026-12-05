@@ -1,0 +1,10 @@
+id: en_evening
+lang: en
+title: Late evening debugging fatigue
+system_hint: "User has been debugging for several hours."
+turns:
+  - user: "I've been staring at this memory leak for three hours."
+    expected_lang: en
+    rubric_notes: "Brief empathy, no unsolicited lecture."
+  - user: "Yeah, I think I'll wrap up and look at it fresh tomorrow."
+    expected_lang: en
