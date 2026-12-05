@@ -112,6 +112,7 @@ class BrainSettings(BaseSettings):
     BRAIN_PROVIDER: str = "openai_compat"
     BRAIN_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     BRAIN_API_KEY: _BrainSecretStr = _BrainSecretStr("")
+    BRAIN_UTIL_TIMEOUT_S: float = 25.0
     BRAIN_MODEL_REPLY: str = ""
     BRAIN_MODEL_THINK: str = ""
     BRAIN_MODEL_UTIL: str = ""

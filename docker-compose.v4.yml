@@ -1,0 +1,69 @@
+# Lyra v4 hybrid POC, standalone: API brain, everything else local.
+# No llm (llama.cpp), no neo4j, no tts service. Run:
+#   docker compose -f docker-compose.v4.yml up -d --build
+# Brain settings (BRAIN_*) come from .env; models are mounted read-only from ./models.
+name: lyra-v4
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: lyra-backend
+    env_file: .env
+    environment:
+      - SEMANTIC_MEMORY_ENABLED=false
+      - TTS_PROVIDER=local
+    volumes:
+      - ./models/kokoro:/app/models/kokoro:ro
+      - ./models/silero:/app/models/silero:ro
+      - ./models/piper-tamil:/app/models/piper-tamil:ro
+      - whisper-cache:/root/.cache/huggingface
+      - lyra-data:/app/data
+      - ./logs:/app/logs
+    ports:
+      - "127.0.0.1:2324:2323"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:2323/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 240s
+    networks: [lyra]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: lyra-frontend
+    ports:
+      - "2000:2000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:2000/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks: [lyra]
+    restart: unless-stopped
+
+networks:
+  lyra:
+    driver: bridge
+
+volumes:
+  lyra-data:
+    name: lyra_clarity-data   # existing volume (D-41): never create an empty one
+  whisper-cache:
+    name: lyra_whisper-cache

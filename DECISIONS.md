@@ -152,3 +152,6 @@ The volatile block is prefixed to the current user turn rather than sent as a se
 
 ## D-56 — TTS provider is opt-in (2026-12-05)
 `TTS_PROVIDER=local` (Kokoro/Piper) stays the default; `service` switches to the Indic-Mio container via `HybridTTS` with Kokoro/Piper fallback. Keeps the POC runnable before the voice model is downloaded and licence-checked.
+
+## D-57 — Embedder: multilingual-e5-small for the POC (2026-12-05)
+EmbeddingGemma needs sentence-transformers ≥ 5 and transformers ≥ 4.56 (gated), which would move the image off transformers 4.47 used by the SER model. POC uses `intfloat/multilingual-e5-small` (384-d, Tamil-capable) with sentence-transformers 3.3.1; `EMBEDDING_MODEL`/`EMBEDDING_DIM` are config. Revisit at the swap. Also: standalone `docker-compose.v4.yml` (backend + frontend only), Piper Tamil from `Jeyaram-K/piper-tamil-voices`, `BRAIN_UTIL_TIMEOUT_S=25` for background JSON jobs, embedder failures back off 5 min.

@@ -4,6 +4,7 @@ and embeds items lazily. All of it is derived data: `rebuild` can recreate it fr
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timezone
 
 from backend.db import Database
@@ -17,6 +18,7 @@ class MemoryIndex:
         self.db = db
         self.embedder = embedder
         self.vectors = vectors
+        self._embed_retry_at = 0.0
 
     async def upsert_item(
         self, kind: str, ref_id: int, text: str, *, lang: str | None = None, occurred_at: str | None = None
@@ -51,10 +53,14 @@ class MemoryIndex:
         rows = await cur.fetchall()
         if not rows:
             return 0
+        if time.monotonic() < self._embed_retry_at:
+            return 0
         try:
             matrix = await self.embedder.embed([r["text"] for r in rows])
-        except Exception:
-            logger.warning("embedder failed; retrieval stays lexical until the next idle run", exc_info=True)
+        except Exception as e:
+            # Back off for 5 minutes instead of retrying (and logging a traceback) every idle tick.
+            self._embed_retry_at = time.monotonic() + 300.0
+            logger.warning("embedder failed (%s: %s); retrieval stays lexical, retrying in 5 min", type(e).__name__, e)
             return 0
         for row, vector in zip(rows, matrix):
             await self.vectors.upsert(int(row["id"]), vector, self.embedder.model)

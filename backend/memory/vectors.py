@@ -96,7 +96,12 @@ class EmbeddingGemmaEmbedder:
     def _encode(self, texts: list[str], query: bool) -> np.ndarray:
         if self._st is None:
             self._st = self._load()
-        encode = self._st.encode_query if query else self._st.encode_document
+        if hasattr(self._st, "encode_query"):
+            encode = self._st.encode_query if query else self._st.encode_document
+        else:  # sentence-transformers < 5: e5-style models want explicit prefixes
+            prefix = "query: " if query else "passage: "
+            texts = [prefix + t for t in texts]
+            encode = self._st.encode
         vectors = np.asarray(encode(texts), dtype=np.float32)[:, : self.dim]  # Matryoshka truncation
         return _unit(vectors)
 

@@ -111,7 +111,9 @@ async def lifespan(app: FastAPI):
     try:
         from backend.memory.vectors import EmbeddingGemmaEmbedder
 
-        embedder = EmbeddingGemmaEmbedder()
+        from backend.config import memory_settings
+
+        embedder = EmbeddingGemmaEmbedder(memory_settings.EMBEDDING_MODEL, memory_settings.EMBEDDING_DIM)
     except Exception as e:  # sentence-transformers is optional until the image gets it
         logger.warning("Embedder unavailable (%s): lexical search only", e)
     app.state.memory = await build_memory_services(

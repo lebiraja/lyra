@@ -81,6 +81,7 @@ class OpenAICompatBrain:
         self._base_url = str(getattr(settings, "BRAIN_BASE_URL", "")).rstrip("/")
         self._ttft_timeout_s = float(getattr(settings, "BRAIN_TTFT_TIMEOUT_S", 3.0))
         self._stall_timeout_s = float(getattr(settings, "BRAIN_STALL_TIMEOUT_S", 4.0))
+        self._util_timeout_s = float(getattr(settings, "BRAIN_UTIL_TIMEOUT_S", 25.0))  # background JSON jobs, not voice turns
         self._provider_name = "openai_compat"
         self._capabilities = BrainCapabilities(
             audio_in=False,
@@ -301,7 +302,7 @@ class OpenAICompatBrain:
         url = f"{self._base_url}/chat/completions"
 
         try:
-            async with Deadline(self._ttft_timeout_s + self._stall_timeout_s, stage="utility_json"):
+            async with Deadline(self._util_timeout_s, stage="utility_json"):
                 response = await self._client.post(
                     url,
                     content=built.body_bytes,
