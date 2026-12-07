@@ -170,8 +170,8 @@ class MemorySettings(BaseSettings):
     REFLECTION_IMPORTANCE_TRIGGER: int = 50
     OPEN_LOOP_MAX_FOLLOWUPS: int = 2
 
-    EMBEDDING_MODEL: str = "google/embeddinggemma-300m"
-    EMBEDDING_DIM: int = 768
+    EMBEDDING_MODEL: str = "intfloat/multilingual-e5-small"  # D-57: EmbeddingGemma needs a newer transformers
+    EMBEDDING_DIM: int = 384
     MEMORY_RETRIEVAL_DEADLINE_MS: int = 150
     MEMORY_RETRIEVAL_BUDGET_TOKENS: int = 180
     MEMORY_DECAY_TAU_DAYS: float = 60.0

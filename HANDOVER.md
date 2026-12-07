@@ -4,6 +4,24 @@ Read this first. Newest entry on top.
 
 ---
 
+## 2026-12-07 IST
+
+**State:** the v4 hybrid POC is **built and merged to `main`** (PR #21, D-54): API brain (Gemini) with egress log, kill switch, spend cap and breaker; protocol v4 websocket; Lyra rename; archive memory (migrations 001–003, approved by the merge); companion (mood, style, relationship, initiative); local glance; eval kit. Runs with `make up-v4` (backend + frontend only). 474 backend tests pass. A new structure is designed and externally reviewed: `docs/v4/system-design.md` v1.1 (D-58…D-67).
+
+**Read first:** `CLAUDE.md` (technical map), `CONTRIBUTING.md` (how we work), `docs/v4/system-design.md` (target), `docs/v4/reviews/triage.md` (what the reviews changed).
+
+**Next step:** M0, spike S-1: an `aiortc` peer with `edge` + `core` on host networking, audio round trip from the laptop and from Lebi's phone (after installing Caddy's root CA), measuring echo cancellation on laptop speakers and latency. Then M1 (settings tree, composition root, `egress.py` accepting tool messages).
+
+### Rules that bite (new)
+- **Run the POC with `docker-compose.v4.yml`** (`make up-v4`). `make up` still uses the old multi-service file.
+- **`edge` and `core` will both use host networking** (D-58, D-67). Don't put `edge` back on the bridge network: it can't reach `core` on `127.0.0.1`.
+- **No GPU local-brain failover in profile H.** It doesn't fit next to Whisper and the TTS (design §6.1).
+- **Interruptions are pause → resume or confirm.** Only `ConfirmInterrupt` bumps the turn epoch.
+- **Durable writes (archive, tool side effects, job enqueues) never go through the event bus.**
+- **No tool side effects during a speculative reply.**
+- **Piper Tamil comes from `Jeyaram-K/piper-tamil-voices`** (the old dataset URL returns 401). Embeddings are `multilingual-e5-small` (D-57).
+- **No AI co-author trailers** in commits or PRs (Lebi is the only author).
+
 ## 2026-12-04 IST
 
 **State:** docs only. Lebi chose a **hybrid POC** (D-49…D-53): the brain LLM runs through an **API**; ASR, voice, emotion, face, embeddings and storage stay **local**. After the pipeline is built and tested, the brain is swapped for a local model (gate **G11**) and the project finishes fully local.

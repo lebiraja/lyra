@@ -1,6 +1,7 @@
-.PHONY: models up down build logs test test-smoke lint dev clean preflight
+.PHONY: models up down build logs up-v4 down-v4 logs-v4 test test-smoke lint dev clean preflight
 
-# One-time model download (~3 GB into ./models/). Whisper + emotion models auto-download on first backend start.
+# One-time model download into ./models/ (Kokoro, Piper Tamil, Silero; LOCAL_BRAIN=1 adds the ~2.5 GB GGUF).
+# Whisper, emotion and embedding models auto-download on first backend start.
 models:
 	bash scripts/download_models.sh
 
@@ -15,6 +16,18 @@ build:
 
 logs:
 	docker compose logs -f --tail=100
+
+# v4 hybrid POC: backend + frontend only (API brain, everything else local)
+V4 := docker compose -f docker-compose.v4.yml
+
+up-v4:
+	$(V4) up -d --build
+
+down-v4:
+	$(V4) down
+
+logs-v4:
+	$(V4) logs -f --tail=100
 
 # Unit + protocol tests (fake engines, fast). Source is bind-mounted so no rebuild is needed after edits.
 test:

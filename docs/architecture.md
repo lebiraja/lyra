@@ -1,113 +1,131 @@
 # Architecture
 
-Clarity v3 is a fully local **bilingual** (English + Tamil) voice companion: you talk in either language, it detects which and talks back in the same one. No data leaves the machine after the one-time model download.
+Describes the system as it runs today on `feat/lyra-v4-hybrid` (v4 hybrid POC). The target design (WebRTC, edge/core/engine split) is in [`v4/system-design.md`](v4/system-design.md) v1.1 and is not built.
 
-## Services (docker compose)
+## 1. Overview
 
-| Service | Image | Hardware | Role |
-|---|---|---|---|
-| `llm` | `ghcr.io/ggml-org/llama.cpp:server-cuda` | **GPU** (~3.5 GB VRAM) | Qwen3-4B-Instruct-2507 Q4_K_M, OpenAI-compatible streaming API on `:8080` (host: `127.0.0.1:2380`) |
-| `backend` | `nvidia/cuda:12.4.1-runtime` + Python 3.12 | **GPU** (STT) + CPU | FastAPI; VAD + STT + TTS + pipeline + SQLite. `:2323` (host: `127.0.0.1:2324`) |
-| `frontend` | nginx | — | Built React app; proxies `/api` and `/ws` to backend. `:2000` |
+Lyra is a bilingual (English + Tamil) voice companion for a single user. The browser streams mic PCM (and optionally camera percepts/keyframes) over one WebSocket; the backend detects turns, transcribes, builds context from memory and live perception, streams a reply from an API brain, and speaks it back sentence by sentence in the detected language. Only the brain (reply/think/util LLM calls) touches the network; ASR, TTS, VAD, emotion, vision, embeddings and storage are local. Actors: the user (browser), the backend, the brain API (Gemini via OpenAI-compatible endpoint).
 
-Engines:
+## 2. Tech Stack
 
-- **STT** — faster-whisper `large-v3-turbo`, **GPU** int8 (CTranslate2). Multilingual with built-in language detection (`info.language` → `en`/`ta`/…). Whisper weights auto-download to the `whisper-cache` volume on first run (~1.5 GB).
-- **TTS (English)** — Kokoro-82M (`kokoro-onnx`), voice `af_heart` (female), 24 kHz, CPU.
-- **TTS (Tamil)** — Piper `ta_IN-Valluvar-medium` (ONNX), 22.05 kHz, CPU. Resampled to 24 kHz in the router.
-- **VAD** — Silero v5, raw onnxruntime wrapper (no torch), CPU.
+- Python 3.12, FastAPI, uvicorn, Pydantic v2, aiosqlite
+- SQLite (`data/lyra.db`) + FTS + `sqlite-vec` 0.1.9 for vectors; no Redis/cache service
+- STT: faster-whisper `large-v3-turbo` (GPU, int8); optional IndicConformer (`HEAR_MODE`)
+- TTS: Kokoro-82M (EN, CPU), Piper `ta_IN-Valluvar-medium` (TA, CPU); optional Indic-Mio service via `HybridTTS` (`TTS_PROVIDER=service`)
+- VAD / turn: Silero v5 (onnxruntime), smart turn detector (`TURN_DETECTOR=smart`)
+- Emotion: SER wav2vec2 (CPU), FER hsemotion-onnx (CPU); vision glance: SmolVLM2 (lazy)
+- Embeddings: `intfloat/multilingual-e5-small` (dim 384) via sentence-transformers 3.3.1 (D-57)
+- Brain: `BrainClient`, provider `openai_compat` (Gemini endpoint); `local_llama` provider kept for swap-back (G11)
+- Frontend: React + Vite + TypeScript, Zod (generated from `protocol.py` by `scripts/gen_zod.py`), nginx
+- Infra: Docker Compose (`docker-compose.v4.yml`), NVIDIA GPU for Whisper
 
-Both `llm` and `backend` reserve the GPU. They share the RTX 4050's 6 GB: ~3.5 GB (LLM, resident) + ~1.3 GB (Whisper, resident) ≈ 4.8 GB peak. STT and LLM run sequentially within a turn, so they don't spike simultaneously.
+## 3. Services & Responsibilities
 
-## Conversation pipeline
+- `backend` (container `lyra-backend`): everything server-side, one process; GPU for Whisper
+- `frontend` (container `lyra-frontend`): nginx serving the SPA, proxies `/api` and `/ws` to `backend:2323`
+- `backend/api/ws.py`: `/ws/chat`, one `ConversationPipeline` + `Companion` per connection
+- `backend/api/protocol.py`: v4 protocol source of truth (messages, binary frame helpers)
+- `backend/api/rest.py`, `memory_rest.py`: REST (health, brain egress, sessions, memory/archive)
+- `backend/core/pipeline.py`: turn state machine, STT, brain stream, segmenter, TTS
+- `backend/core/brain/`: `BrainClient`, providers, egress log, control tags, spend cap, breaker
+- `backend/core/companion.py`: percept, scene note, PAD mood (`mood.py`), style, relationship, initiative loop (30 s)
+- `backend/core/context_v4.py`: `V4ContextAssembler`
+- `backend/core/hear.py`, `stt.py`, `tts*.py`, `vad.py`, `turn_detect.py`: perception in/out
+- `backend/core/emotion.py`, `vlm.py`, `glance.py`: SER/FER fusion, scene glance
+- `backend/memory/services.py`: `MemoryServices` (archive writer, worker/jobs, hybrid search, knowledge, admin)
+- `backend/db.py` + `backend/migrations/001–003`: SQLite store and schema
+- Legacy compose services (`docker-compose.yml`): `llm` (profile `local-brain`), `tts` (profile `voice`), `neo4j` (profile `memory`); not used by the v4 stack
 
-Per WebSocket connection (`backend/core/pipeline.py`):
+## 4. Full Application Flow
 
+```text
+Browser (mic, camera, UI)
+  │ WS /ws/chat  hello → 0x01 mic PCM16, percept, 0x03 keyframe
+  ↓
+nginx :2000 ── /api,/ws ──→ backend :2323
+  ↓
+Silero VAD + turn detector ── end of turn
+  ↓
+Whisper STT (GPU) ∥ SER ──→ lang (p<0.7 → en)
+  ↓
+V4ContextAssembler
+  system + frozen profile + history
+  + <now> (percept, scene, mood, memory hits)
+  ↓                                ↑ hybrid search
+BrainClient ──HTTPS──→ Gemini      │ (FTS + e5 vectors)
+  │ token deltas   (egress log,    SQLite (lyra.db)
+  │  breaker, cap, kill switch)
+  ↓
+ControlTagParser  [think]/[look]/[mood:x]
+  ↓
+SentenceSegmenter → clean_for_speech()
+  ↓
+TTS: en Kokoro │ ta Piper (or Indic-Mio)
+  ↓
+WS: assistant_delta/done + 0x02 TTS PCM16
+  ↓
+Browser playback ── playback acks ──→ backend
+  ↓ (after turn)
+archive writer → worker jobs (brain util) → facts/episodes/profile
 ```
-client mic ──16kHz PCM frames──▶ TurnDetector (Silero VAD)
-                                   │ end-of-speech (0.9s silence)
-                                   ▼
-                       faster-whisper STT (GPU)
-                                   │ STTResult{text, language, probability}
-                                   ▼
-                    llama.cpp /v1/chat/completions (stream)
-                       │ token deltas            │
-                       ▼                         ▼
-              assistant_delta events      SentenceSegmenter
-              (live text in UI)                  │ complete sentences
-                                                 │ clean_for_speech() strips markdown
-                                                 ▼
-                                     TTSRouter ──en──▶ Kokoro (24 kHz)
-                                          │     └─ta──▶ Piper  (22.05→24 kHz)
-                                                 │ 24kHz PCM chunks
-                                                 ▼
-                                       binary WS frames ──▶ client playback queue
+
+States: `listening → transcribing → generating → speaking`. Echo guard: mic ignored while busy plus `ECHO_TAIL_S` unless `ALLOW_BARGE_IN=true` (cancels brain/TTS, sends `interrupted`). STT/TTS run in thread executors.
+
+## 5. Backend Architecture
+
+```text
+┌───────────────────────── backend/main.py ──────────────────────────┐
+│ lifespan builds all, hangs on app.state; routers: rest, memory_rest,│
+│ ws                                                                  │
+└──────┬───────────────────┬──────────────────────┬──────────────────┘
+       ↓                   ↓                      ↓
+  api/ws.py          api/rest.py           api/memory_rest.py
+  (protocol.py)      health, brain,        facts, episodes, export,
+       │             sessions              forget, archive
+       ↓                   │                      │
+┌─────────────┐            │                      │
+│ Companion   │            │                      │
+│ Pipeline    │            │                      ↓
+│ V4Context   │            │            ┌──────────────────┐
+└──┬───┬───┬──┘            │            │ MemoryServices   │
+   │   │   │               │            │ archive, jobs,   │
+   │   │   └───────────────┼──────────→ │ search, knowledge│
+   │   ↓                   ↓            │ admin, profile   │
+   │  engines          Database         └────────┬─────────┘
+   │  STT TTS VAD      (db.py) ←─────────────────┘
+   │  SER FER VLM          ↓
+   ↓                  SQLite + sqlite-vec
+ BrainClient → egress log, CircuitBreaker, spend cap → Gemini API
 ```
 
-States: `listening → transcribing → generating → speaking → listening`.
+## 6. Data Models
 
-**Language routing:** STT returns the detected language. If `language_probability < 0.7`, it defaults to `en` (safer — Kokoro quality is higher). The detected language is sent to the client in `user_transcript` and routed to the matching TTS engine. Tamil falls back to Kokoro if the Piper model isn't loaded.
+SQLite `data/lyra.db` (copied from legacy `medusa.db` on first start, D-41); migrations `001_baseline`, `002_memory_v4`, `003_archive_user_model`.
 
-**Markdown stripping:** the LLM occasionally emits `*emphasis*`/`` `code` ``/bullets despite the prompt. `clean_for_speech()` (`backend/core/segmenter.py`) removes them before TTS so they aren't read aloud. The on-screen streamed text is left as generated.
+- `sessions` (persona, title) 1—N `messages`, `conversation_events`
+- Archive: turns (text, lang, optional audio path) with FTS + vector index; correctable/deletable
+- Knowledge: `facts` (status active/superseded/deleted, confidence), `entities` (aliases), `episodes`, `routines`, `insights`, style, versioned profile (frozen into the system prompt)
+- `memory_artifacts`, `memories` (legacy per-session summaries)
+- Brain egress log (sizes and hashes only, never bodies; daily spend)
+- Persona: `config/personas/lyra.yaml` (+ `lyra_bible.yaml`), single persona, locked per session
 
-**Echo guard (half-duplex, default):** on laptop speakers the bot's TTS leaks into the mic and would loop (it transcribes itself). So while the assistant is busy producing audio — and for a tail after the queued audio finishes *playing* in the browser — the pipeline ignores the mic and resets the turn detector. Set `ALLOW_BARGE_IN=true` (headphones) to disable this and get full-duplex barge-in instead.
+## 7. External Integrations
 
-**Barge-in (opt-in):** with `ALLOW_BARGE_IN=true`, VAD keeps running while the assistant speaks; new user speech cancels the in-flight LLM stream and TTS tasks, sends `interrupted`, and the client flushes its audio queue. Partial assistant text is persisted.
+- Brain API: Gemini OpenAI-compatible endpoint (`BRAIN_BASE_URL`); models `BRAIN_MODEL_REPLY/THINK/UTIL`; `BRAIN_UTIL_TIMEOUT_S=25` for background JSON jobs; kill switch `BRAIN_ENABLED` (`PATCH /api/brain/egress`), `BRAIN_DAILY_USD_CAP`, circuit breaker, TTFT/stall timeouts. Disabled/open breaker degrades to canned lines.
+- Hugging Face: one-time/lazy model downloads (Whisper, SER, FER, e5, SmolVLM2; Piper Tamil from `Jeyaram-K/piper-tamil-voices`)
+- Optional Indic-Mio TTS container (`TTS_PROVIDER=service`, legacy compose profile `voice`)
+- Optional Neo4j graph (`SEMANTIC_MEMORY_ENABLED`, off in v4 compose)
+- `GLANCE_PROVIDER=brain` and `GLANCE_ALLOW_CLOUD_IMAGES` can send images to the brain; default `local_vlm` keeps them local
 
-**Blocking inference** (STT/TTS) runs in thread executors; the event loop never blocks.
+## 8. Environment & Config
 
-**History windowing:** system prompt + most recent turns fitted to the 8k context with a ~4 chars/token heuristic (`pipeline._windowed_messages`).
+Defined in `backend/config.py`, values from `.env` (see `.env.example`).
 
-## v4 hybrid POC layer (D-49…D-56)
-
-- **Brain:** `backend/core/brain/` (`BrainClient`, OpenAI-compatible provider, local llama provider, egress log, kill switch). `BrainLLM` adapts it to the pipeline; `[think]/[look]/[mood:x]` tags are parsed by `ControlTagParser`. Only text leaves the machine.
-- **Companion (`backend/core/companion.py`):** per WebSocket. Owns percept state, scene note, PAD mood, style hint, relationship level and the initiative engine; renders `<now>`.
-- **Context (`context_v4.py`):** system prompt + frozen profile, windowed history, then `<now>` + the current user turn (cache-stable prefix).
-- **Hear/see/speak:** Whisper + IndicConformer (`hear.py`), SmolVLM2 glance (`vlm.py`, `glance.py`), Indic-Mio TTS service via `HybridTTS` with Kokoro/Piper fallback.
-- **Memory:** archive tables (migrations 001–003), `MemoryServices` (events writer, worker, hybrid search, jobs), REST under `/api/memory/*`.
-- **Protocol:** v4 tagged frames; see `API.md`.
-
-## Personas (conversational modes)
-
-The application runs in a single persona mode: **Lyra** (`config/personas/medusa.yaml`, loaded by `backend/core/personas.py`), representing "the friend to share all the things":
-
-| Persona | Role | Special |
-|---|---|---|
-| Lyra | friend to share all things (default) | `proactive` + `cross_session_memory` |
-
-The persona is **locked** as Lyra for all conversations (stored in the `sessions.persona` column).
-
-**Lyra** features:
-- *Proactive*: on a fresh Lyra conversation the pipeline generates and speaks a greeting first (`assistant_greeting` event) — the user doesn't have to start.
-- *Cross-session memory*: when a Lyra conversation ends (disconnect, or switching away), the LLM writes a 1–3 sentence summary into the `memories` table. The next Lyra conversation injects those summaries into the `{memory}` slot of its prompt, so Lyra "remembers" across sessions. Summaries are bounded (most-recent N) so they never blow the context budget. The prompt forbids inventing history not in memory.
-
-## Emotion (CPU only, `backend/core/emotion.py`)
-
-- **SER (voice):** `superb/wav2vec2-base-superb-er` runs in a thread executor **in parallel with STT** on utterances ≥ `EMOTION_SER_MIN_AUDIO_S`.
-- **FER (face):** the browser sends a 320×240 JPEG `video_frame` every ~200 ms. `ws._fer_loop` runs EmotiEffNet-B0 (HSEmotion ONNX) on it and keeps a short `EmotionBuffer`. The queue holds at most 2 frames, and extra frames are dropped.
-- **Fusion:** `EmotionFusion` weights voice and face (`EMOTION_VOICE_WEIGHT` / `EMOTION_FACE_WEIGHT`) into one `EmotionState`. Above `EMOTION_SER_CONFIDENCE_THRESHOLD` it is sent as an `emotion` event and injected as a short behaviour fragment (`emotion_context()`) right after the system prompt.
-- Every component may be `None`: a model that fails to load disables only that channel.
-
-## Memory (`backend/memory/`)
-
-- **Contracts** in `interfaces.py` (store, extractor, retriever, assembler, consolidator, graph store). The pipeline depends only on these.
-- **Event log:** every state transition, transcript, delta and emotion is written to `conversation_events`.
-- **Extraction:** `ShadowMemoryExtractor` turns each turn into `memory_artifacts` (preferences, goals, employment) using heuristic English patterns.
-- **Retrieval:** `HybridMemoryRetriever` combines recent messages, artifacts ranked by lexical overlap, Lyra summaries and (if enabled) the Neo4j graph. `HybridContextAssembler` builds `[system, emotion, memory block, history]` within the token budget. When `MEMORY_HYBRID_RETRIEVAL=false` it falls back to `HistoryContextAssembler`.
-- **Graph:** Neo4j via `neo4j_store.py`, only with `SEMANTIC_MEMORY_ENABLED=true` and `docker compose --profile memory`.
-- Known limits (English-only extraction and tokeniser, cache-unfriendly prompt order) are tracked in `docs/research/2026-11-current-state-audit.md` §3.
-
-## Local Time-Series Logging & Persistence
-
-- **Local Time-Series Logging**: Time-series log files are written locally to the `/app/logs/medusa.log` file, using python's `TimedRotatingFileHandler` to automatically rotate daily at midnight (keeping up to 30 past log files). This logs directory is mapped as a volume `./logs:/app/logs` in `docker-compose.yml` to persist logs locally on the host filesystem.
-- **SQLite Database**: SQLite database files are saved as `medusa.db` (`backend/db.py`) in the mapped data volume: contains `sessions` (with `persona`), `messages`, `conversation_events`, `memory_artifacts`, and `memories` (Lyra's rolling summaries) tables. The first user message becomes the session title. The frontend stores the active session id in `localStorage` and resumes it over the WS.
-
-## Frontend (Quiet Room)
-
-Single screen (`frontend/src/App.tsx`). Three hooks own all the machinery:
-
-- `useMicStream` — AudioWorklet capturing 16 kHz int16 PCM (~64 ms chunks), `echoCancellation: true`; also opens the camera and sends JPEG `video_frame`s for FER
-- `usePlayback` — Web Audio queue for gapless 24 kHz playback, instant flush on interrupt
-- `useConversation` — WS protocol client (Zod-validated), reconnect, session switching
-
-Latency: ~1.5–3 s from end of speech to first audio (Tamil tends to be faster; English replies are longer). Per-stage timings exposed at `/api/health`.
+- Server: `HOST`, `PORT`, `DEBUG`, `DB_PATH`, `LOGS_DIR` (log `lyra.log`, daily rotation, 30 days), `HF_TOKEN`
+- Brain: `BRAIN_PROVIDER`, `BRAIN_BASE_URL`, `BRAIN_API_KEY`, `BRAIN_MODEL_REPLY/THINK/UTIL`, `BRAIN_ENABLED`, `BRAIN_FALLBACK`, `BRAIN_DAILY_USD_CAP`, `BRAIN_TTFT_TIMEOUT_S`, `BRAIN_STALL_TIMEOUT_S`, `BRAIN_UTIL_TIMEOUT_S`, `BRAIN_PRICE_IN/OUT_PER_MTOK`, `LLM_*` (token/temperature/context)
+- Speech: `STT_MODEL/DEVICE/COMPUTE_TYPE`, `HEAR_MODE`, `INDIC_CONFORMER_MODEL_DIR`, `TTS_PROVIDER`, `TTS_VOICE`, `TTS_SPEED`, `TTS_BASE_URL`, `TTS_LYRA_VOICE`, `TTS_FALLBACK`, `PIPER_TAMIL_ENABLED`
+- Turn/audio: `VAD_*`, `TURN_DETECTOR`, `SMART_TURN_THRESHOLD_EN/TA`, `UTTERANCE_MAX_S`, `ALLOW_BARGE_IN`, `ECHO_TAIL_S`
+- Memory: `MEMORY_ENABLED`, `MEMORY_*`, `ARCHIVE_AUDIO*`, `ARCHIVE_RETRIEVAL`, `MEMORY_JOBS_BRAIN`, `REFLECTION_*`, `OPEN_LOOP_MAX_FOLLOWUPS`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `PROFILE_MAX_TOKENS`
+- Emotion/vision: `EMOTION_*`, `GLANCE_*`, `VLM_MODEL`, `VLM_DEVICE`, `CAMERA_DEFAULT`
+- Companion: `INITIATIVE_LEVEL`, `INITIATIVE_COOLDOWN_MIN`, `RELATIONSHIP_LEVEL_PIN`, `BACKCHANNEL_LEVEL`
+- Legacy/off in v4: `LLM_BASE_URL`, `LLM_MODEL` (local-brain only), `SEMANTIC_MEMORY_ENABLED`, `NEO4J_*`

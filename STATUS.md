@@ -4,6 +4,18 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-07 — docs: how we work, docs synced, v4 POC merged
+
+**Type:** docs / config / milestone
+**What:** Brought every top-level doc up to the current state and wrote down how we work.
+- **New:** `CONTRIBUTING.md` (issue → PR flow, commits without AI trailers, code rules, tests, docs-sync table, approvals, AI agents, reference/ rules, releases), `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/{bug,feature,config}`.
+- **Rewritten:** `CLAUDE.md` (technical map of today's code + rules that bite), `README.md` (POC status, quick start, design diagram), `docs/architecture.md`, `docs/docker.md`, `docs/API.md` (current system, by the docs-keeper agent).
+- **Updated:** `HANDOVER.md` (new entry), `BLOCKERS.md` (B-4 and B-6 closed, B-8 phone CA added), checklist ticks, docs index.
+- **Config:** `make up-v4 / down-v4 / logs-v4`; `scripts/download_models.sh` fixes the Piper Tamil URL (401) and skips the GGUF unless `LOCAL_BRAIN=1`; `.env.example` gains `BRAIN_UTIL_TIMEOUT_S`; `EMBEDDING_MODEL` default is now e5-small (D-57).
+- **Milestone:** PR #21 merged to `main` with Lebi's go-ahead, which also approves migrations 001–003.
+
+**Next:** M0 spike S-1 (needs B-8).
+
 ## 2026-12-07 — docs: system design v1.1 after five external reviews
 
 **Type:** decision / review

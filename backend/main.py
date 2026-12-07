@@ -218,7 +218,7 @@ async def lifespan(app: FastAPI):
     await app.state.store.close()
 
 
-app = FastAPI(title="Lyra", version="4.0.0-poc.1", lifespan=lifespan)
+app = FastAPI(title="Lyra", version="4.0.0-poc.2", lifespan=lifespan)
 from backend.api import memory_rest  # noqa: E402
 
 app.include_router(rest.router, prefix="/api")

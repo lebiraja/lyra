@@ -44,4 +44,4 @@
 | [archive/human-like-memory-architecture-plan.md](archive/human-like-memory-architecture-plan.md) | Memory phases 0–7 (scaffolding implemented; v4 memory builds on it) |
 
 ## Root docs
-`../reference/README.md` (third-party clones, gitignored) · `../HANDOVER.md` (read first) · `../STATUS.md` · `../DECISIONS.md` · `../BLOCKERS.md` · `../VERSIONS.md` · `../CLAUDE.md`
+`../CONTRIBUTING.md` (how we work: issue → PR, commits, tests, docs sync, approvals, agents) · `../CLAUDE.md` (technical map) · `../.github/` (PR and issue templates) · `../reference/README.md` (third-party clones, gitignored) · `../HANDOVER.md` (read first) · `../STATUS.md` · `../DECISIONS.md` · `../BLOCKERS.md` · `../VERSIONS.md` · `../CLAUDE.md`

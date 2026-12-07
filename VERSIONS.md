@@ -4,13 +4,19 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 
 | Part | Current | Source of truth |
 |---|---|---|
-| backend | 4.0.0-poc.1 | `backend/main.py` (`FastAPI(version=...)`) |
+| backend | 4.0.0-poc.2 | `backend/main.py` (`FastAPI(version=...)`) |
 | frontend | 3.0.0-poc.1 | `frontend/package.json` |
 | WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 2.2.0 | this file |
+| docs | 2.3.0 | this file |
 
 ## Unreleased
+
+### docs 2.2.0 → 2.3.0 (2026-12-07)
+- `CONTRIBUTING.md`, GitHub templates; CLAUDE.md, README, HANDOVER, BLOCKERS, architecture/API/docker docs synced to the running POC.
+
+### backend 4.0.0-poc.1 → 4.0.0-poc.2 (2026-12-07)
+- `EMBEDDING_MODEL` default e5-small (384-d); `BRAIN_UTIL_TIMEOUT_S` in `.env.example`; model script fixes; `make up-v4` targets. No behaviour change in the voice path.
 
 ### docs 2.1.0 → 2.2.0 (2026-12-07)
 - System design v1.1 after five external reviews (`docs/v4/reviews/`), D-67, diagram regenerated.
