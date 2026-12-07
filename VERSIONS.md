@@ -8,9 +8,12 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 | frontend | 3.0.0-poc.1 | `frontend/package.json` |
 | WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 2.1.0 | this file |
+| docs | 2.2.0 | this file |
 
 ## Unreleased
+
+### docs 2.1.0 → 2.2.0 (2026-12-07)
+- System design v1.1 after five external reviews (`docs/v4/reviews/`), D-67, diagram regenerated.
 
 ### docs 2.0.0 → 2.1.0 (2026-12-07)
 - New `docs/v4/system-design.md` and `docs/research/2026-12-architecture-patterns.md`; D-58…D-66.

@@ -4,6 +4,15 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-07 — docs: system design v1.1 after five external reviews
+
+**Type:** decision / review
+**What:** Five Antigravity workers (2 high, 3 medium) reviewed `docs/v4/system-design.md` with a minimal brief; outputs saved unedited in `docs/v4/reviews/r1…r5`. Claude verified their code claims (`egress.py:17`, `vad.py:10`, `jobs.py:31`, `search.py:133`, `docker-compose.v4.yml:48`) and triaged 37 findings (`docs/v4/reviews/triage.md`): 33 accepted, 1 partly, 1 risk, 2 rejected.
+- **Design v1.1:** edge + core on host networking; engine VRAM profiles H/L; interruption split into pause/confirm; durable writes outside the event bus; cookie device auth, Origin allowlist, pairing lockout; no tool side effects while speculating; VAD/Smart Turn in core; SER wired; 24→48 kHz resampler; synchronous crisis check with `exclude_from_memory`; synchronous forget purge; priority DB writer; 22-table schema with `facts.object_entity_id` replacing `edges`; mobile text input, reduced motion, shutter indicator; M5 keeps the v4 WS until M7. Diagram regenerated.
+- **Decision:** D-67.
+
+**Next:** spike S-1 (also tests the phone CA install and real-speaker barge-in).
+
 ## 2026-12-07 — docs: v4 system design (architecture rework)
 
 **Type:** decision / plan

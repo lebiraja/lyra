@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1120" viewBox="0 0 1640 1120">
 <defs>
+<marker id="e7aa2f7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7aa2f7"/></marker>
+<marker id="s7aa2f7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#7aa2f7"/></marker>
+<marker id="e9ece6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ece6a"/></marker>
+<marker id="s9ece6a" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#9ece6a"/></marker>
 <marker id="ee0af68" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e0af68"/></marker>
 <marker id="se0af68" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#e0af68"/></marker>
 <marker id="e7dcfff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7dcfff"/></marker>
 <marker id="s7dcfff" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#7dcfff"/></marker>
 <marker id="ef7768e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f7768e"/></marker>
 <marker id="sf7768e" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#f7768e"/></marker>
-<marker id="e9ece6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ece6a"/></marker>
-<marker id="s9ece6a" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#9ece6a"/></marker>
-<marker id="ebb9af7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bb9af7"/></marker>
-<marker id="sbb9af7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#bb9af7"/></marker>
 <marker id="e8b8f98" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f98"/></marker>
 <marker id="s8b8f98" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#8b8f98"/></marker>
-<marker id="e7aa2f7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7aa2f7"/></marker>
-<marker id="s7aa2f7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#7aa2f7"/></marker>
 <marker id="ee8e6e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e8e6e1"/></marker>
 <marker id="se8e6e1" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#e8e6e1"/></marker>
+<marker id="ebb9af7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bb9af7"/></marker>
+<marker id="sbb9af7" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#bb9af7"/></marker>
 </defs>
 <rect width="1640" height="1120" fill="#0f1115"/>
 <text x="40" y="48" font-family="Inter, Noto Sans, sans-serif" font-size="26" fill="#e8e6e1" font-weight="700" text-anchor="start">Lyra v4 hybrid: system architecture</text>
-<text x="40" y="74" font-family="Inter, Noto Sans, sans-serif" font-size="13" fill="#8b8f98" font-weight="400" text-anchor="start">API brain, everything else local · one user, laptop + phone on LAN · D-58…D-66 · docs/v4/system-design.md</text>
+<text x="40" y="74" font-family="Inter, Noto Sans, sans-serif" font-size="13" fill="#8b8f98" font-weight="400" text-anchor="start">API brain, everything else local · one user, laptop + phone on LAN · D-58…D-67 · docs/v4/system-design.md v1.1</text>
 <rect x="40" y="110" width="290" height="330" rx="10" fill="#7aa2f7" fill-opacity="0.07" stroke="#7aa2f7" stroke-width="1.4"/>
 <text x="52" y="132" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#7aa2f7" font-weight="700" text-anchor="start">Laptop browser</text>
-<text x="52" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">localhost:2000 (auto-paired)</text>
+<text x="52" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">localhost:2000 (paired once, confirm)</text>
 <rect x="56" y="160" width="258" height="44" rx="6" fill="#0f1115" stroke="#7aa2f7" stroke-opacity="0.7" stroke-width="1"/>
 <text x="185.0" y="180.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">Orb + transcript PWA</text>
 <text x="185.0" y="194.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">listening·thinking·speaking·looking</text>
@@ -46,10 +46,10 @@
 <text x="185.0" y="554.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">wake lock · install to home</text>
 <rect x="56" y="572" width="258" height="44" rx="6" fill="#0f1115" stroke="#7aa2f7" stroke-opacity="0.7" stroke-width="1"/>
 <text x="185.0" y="592.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">Pairing</text>
-<text x="185.0" y="606.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">QR one-time code → device token</text>
+<text x="185.0" y="606.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">QR one-time code → device cookie</text>
 <rect x="380" y="110" width="230" height="250" rx="10" fill="#9ece6a" fill-opacity="0.07" stroke="#9ece6a" stroke-width="1.4"/>
 <text x="392" y="132" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#9ece6a" font-weight="700" text-anchor="start">edge  (Caddy)</text>
-<text x="392" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">bridge net · :443 LAN · :2000 local</text>
+<text x="392" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">host net · :443 · lo:2000</text>
 <rect x="396" y="162" width="198" height="40" rx="6" fill="#0f1115" stroke="#9ece6a" stroke-opacity="0.7" stroke-width="1"/>
 <text x="495.0" y="186.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">TLS (internal CA)</text>
 <rect x="396" y="210" width="198" height="40" rx="6" fill="#0f1115" stroke="#9ece6a" stroke-opacity="0.7" stroke-width="1"/>
@@ -57,10 +57,10 @@
 <rect x="396" y="258" width="198" height="40" rx="6" fill="#0f1115" stroke="#9ece6a" stroke-opacity="0.7" stroke-width="1"/>
 <text x="495.0" y="282.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">Proxy /api /rtc /ws</text>
 <rect x="396" y="306" width="198" height="40" rx="6" fill="#0f1115" stroke="#9ece6a" stroke-opacity="0.7" stroke-width="1"/>
-<text x="495.0" y="330.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">Device-token check</text>
+<text x="495.0" y="330.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">CSP · header hygiene</text>
 <rect x="660" y="110" width="600" height="820" rx="10" fill="#e0af68" fill-opacity="0.07" stroke="#e0af68" stroke-width="1.4"/>
-<text x="672" y="132" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#e0af68" font-weight="700" text-anchor="start">core  (FastAPI · no ML deps)</text>
-<text x="672" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">host network · 127.0.0.1:2324 + WebRTC UDP · single DB writer</text>
+<text x="672" y="132" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#e0af68" font-weight="700" text-anchor="start">core  (FastAPI · no torch)</text>
+<text x="672" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">host network · 127.0.0.1:2324 + WebRTC UDP · auth · single DB writer</text>
 <rect x="674" y="160" width="572" height="64" rx="8" fill="none" stroke="#3a3f4a" stroke-width="1"/>
 <text x="684" y="176" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="700" text-anchor="start">transport/</text>
 <rect x="684" y="180" width="133" height="38" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
@@ -78,13 +78,14 @@
 <rect x="674" y="232" width="572" height="58" rx="8" fill="none" stroke="#3a3f4a" stroke-width="1"/>
 <text x="684" y="248" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="700" text-anchor="start">session/</text>
 <rect x="684" y="250" width="180" height="34" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
-<text x="774.0" y="271.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">SessionRegistry</text>
+<text x="774.0" y="265.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Device auth</text>
+<text x="774.0" y="279.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">cookie · Origin allowlist</text>
 <rect x="872" y="250" width="180" height="34" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="962.0" y="265.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Session ↔ Connection</text>
 <text x="962.0" y="279.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">takeover → read-only</text>
 <rect x="1060" y="250" width="180" height="34" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1150.0" y="265.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Reconnect ≤60 s</text>
-<text x="1150.0" y="279.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">resume session</text>
+<text x="1150.0" y="279.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">same device: instant</text>
 <rect x="674" y="298" width="572" height="250" rx="8" fill="none" stroke="#3a3f4a" stroke-width="1"/>
 <text x="684" y="314" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="700" text-anchor="start">pipeline/  frames: System (never dropped) · Data/Control (dropped on interrupt, turn epoch)</text>
 <rect x="688" y="320" width="124" height="44" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
@@ -92,13 +93,13 @@
 <text x="750.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">48k→16k</text>
 <rect x="826" y="320" width="124" height="44" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="888.0" y="340.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">VAD</text>
-<text x="888.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">Silero CPU</text>
+<text x="888.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">Silero · 32 ms</text>
 <rect x="964" y="320" width="124" height="44" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1026.0" y="340.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">TurnDetector</text>
-<text x="1026.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">SmartTurn·TA silence</text>
+<text x="1026.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">SmartTurn CPU·TA</text>
 <rect x="1102" y="320" width="124" height="44" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1164.0" y="340.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">Hear</text>
-<text x="1164.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">→ engine /asr</text>
+<text x="1164.0" y="354.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">/asr ∥ /ser</text>
 <rect x="688" y="396" width="124" height="44" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="750.0" y="416.0" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="600" text-anchor="middle">AudioOut</text>
 <text x="750.0" y="430.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">20 ms paced</text>
@@ -127,10 +128,10 @@
 <rect x="1048" y="456" width="176" height="40" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1136.0" y="474.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Observers</text>
 <text x="1136.0" y="488.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">turn trace · metrics</text>
-<text x="688" y="516" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="start">barge-in: ≥400 ms speech, after 1.5 s AEC warm-up · no words in 1.5 s → resume</text>
-<text x="688" y="532" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="start">eager end-of-turn → speculative reply held until turn confirmed</text>
+<text x="688" y="516" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="start">barge-in: 400 ms speech → PauseSpeech · no words in 1.2 s → resume · words → epoch++</text>
+<text x="688" y="532" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="start">eager end-of-turn → speculative reply held; no tool side effects until confirmed</text>
 <line x1="684" y1="566" x2="1236" y2="566" stroke="#e0af68" stroke-width="3" stroke-opacity="0.6"/>
-<text x="960.0" y="560" font-family="JetBrains Mono, monospace" font-size="10" fill="#e0af68" font-weight="600" text-anchor="middle">event bus  (UserTurnCompleted · AgentTurnCompleted · PerceptEvent · Session* · HealthChanged)</text>
+<text x="960.0" y="560" font-family="JetBrains Mono, monospace" font-size="10" fill="#e0af68" font-weight="600" text-anchor="middle">event bus, best-effort  (archive + tool writes go straight to the DB writer)</text>
 <rect x="674" y="576" width="572" height="112" rx="8" fill="none" stroke="#3a3f4a" stroke-width="1"/>
 <text x="684" y="592" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="700" text-anchor="start">domain/  pure logic, fake-clock tested</text>
 <rect x="684" y="596" width="133" height="40" rx="6" fill="#0f1115" stroke="#e0af68" stroke-opacity="0.7" stroke-width="1"/>
@@ -164,7 +165,7 @@
 <text x="1101.0" y="886.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">openai_compat (Gemini) · llama.cpp</text>
 <rect x="684" y="846" width="270" height="56" rx="6" fill="#0f1115" stroke="#7dcfff" stroke-opacity="0.7" stroke-width="1"/>
 <text x="819.0" y="872.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Store repos + DB writer</text>
-<text x="819.0" y="886.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">one writer task · WAL readers</text>
+<text x="819.0" y="886.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">live &gt; jobs &gt; maintenance</text>
 <rect x="1320" y="110" width="290" height="450" rx="10" fill="#bb9af7" fill-opacity="0.07" stroke="#bb9af7" stroke-width="1.4"/>
 <text x="1332" y="132" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#bb9af7" font-weight="700" text-anchor="start">engine  (all local models)</text>
 <text x="1332" y="149" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">bridge net · 127.0.0.1:2330</text>
@@ -179,10 +180,10 @@
 <text x="1465.0" y="305.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">GPU ~1.5 GB · fallback Kokoro/Piper CPU</text>
 <rect x="1336" y="324" width="258" height="46" rx="6" fill="#0f1115" stroke="#bb9af7" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1465.0" y="345.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">SmolVLM2-500M</text>
-<text x="1465.0" y="359.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">GPU ~1.1 GB · lazy, 10 min idle unload</text>
+<text x="1465.0" y="359.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">GPU ~1.1 GB · lazy, own child process</text>
 <rect x="1336" y="378" width="258" height="46" rx="6" fill="#0f1115" stroke="#bb9af7" stroke-opacity="0.7" stroke-width="1"/>
-<text x="1465.0" y="399.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Smart Turn v3</text>
-<text x="1465.0" y="413.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">CPU</text>
+<text x="1465.0" y="399.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">Profiles H / L</text>
+<text x="1465.0" y="413.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">L: brain-local VRAM reserved, CPU TTS</text>
 <rect x="1336" y="432" width="258" height="46" rx="6" fill="#0f1115" stroke="#bb9af7" stroke-opacity="0.7" stroke-width="1"/>
 <text x="1465.0" y="453.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">emotion2vec+ (voice affect)</text>
 <text x="1465.0" y="467.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">CPU</text>
@@ -199,15 +200,15 @@
 <text x="1334" y="706" font-family="JetBrains Mono, monospace" font-size="11" fill="#e8e6e1" font-weight="400" text-anchor="start">think: gemini-3.1-pro-preview</text>
 <text x="1334" y="722" font-family="JetBrains Mono, monospace" font-size="11" fill="#e8e6e1" font-weight="400" text-anchor="start">util:  gemini-3.5-flash-lite</text>
 <rect x="1320" y="756" width="290" height="96" rx="10" fill="#f7768e" fill-opacity="0.07" stroke="#f7768e" stroke-width="1.4"/>
-<text x="1332" y="778" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#f7768e" font-weight="700" text-anchor="start">brain-local  (profile)</text>
+<text x="1332" y="778" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#f7768e" font-weight="700" text-anchor="start">brain-local  (profile L)</text>
 <text x="1332" y="795" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">llama.cpp · 127.0.0.1:2380</text>
-<text x="1334" y="820" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="400" text-anchor="start">swap-back target (G11) and failover</text>
+<text x="1334" y="820" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="400" text-anchor="start">swap-back target (G11); no GPU failover in H</text>
 <text x="1334" y="838" font-family="JetBrains Mono, monospace" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start">Gemma 4 E4B → Qwen3.5-4B → Qwen3-4B</text>
 <rect x="660" y="960" width="600" height="120" rx="10" fill="#7dcfff" fill-opacity="0.07" stroke="#7dcfff" stroke-width="1.4"/>
 <text x="672" y="982" font-family="Inter, Noto Sans, sans-serif" font-size="14" fill="#7dcfff" font-weight="700" text-anchor="start">data/  (host volume)</text>
 <rect x="676" y="1000" width="136" height="50" rx="6" fill="#0f1115" stroke="#7dcfff" stroke-opacity="0.7" stroke-width="1"/>
 <text x="744.0" y="1023.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">lyra.db</text>
-<text x="744.0" y="1037.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">SQLite WAL · 20 tables</text>
+<text x="744.0" y="1037.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">SQLite WAL · 22 tables</text>
 <rect x="820" y="1000" width="136" height="50" rx="6" fill="#0f1115" stroke="#7dcfff" stroke-opacity="0.7" stroke-width="1"/>
 <text x="888.0" y="1023.0" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#e8e6e1" font-weight="600" text-anchor="middle">sqlite-vec + FTS5</text>
 <text x="888.0" y="1037.0" font-family="JetBrains Mono, monospace" font-size="10" fill="#8b8f98" font-weight="400" text-anchor="middle">in lyra.db</text>
@@ -230,7 +231,7 @@
 <path d="M1236,810 L1290,810 L1290,330 L1320,330" fill="none" stroke="#bb9af7" stroke-width="1.6" marker-end="url(#ebb9af7)"/>
 <text x="1284" y="470" transform="rotate(-90 1284 470)" font-family="JetBrains Mono, monospace" font-size="11" fill="#bb9af7" font-weight="600" text-anchor="middle">internal HTTP</text>
 <path d="M1236,874 L1302,874 L1302,680 L1320,680" fill="none" stroke="#f7768e" stroke-width="1.6" marker-end="url(#ef7768e)"/>
-<path d="M1302,804 L1320,804" fill="none" stroke="#f7768e" stroke-width="1.6" marker-end="url(#ef7768e)"/>
+<path d="M1302,804 L1320,804" fill="none" stroke="#f7768e" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ef7768e)"/>
 <text x="1314" y="745" transform="rotate(-90 1314 745)" font-family="JetBrains Mono, monospace" font-size="11" fill="#f7768e" font-weight="600" text-anchor="middle">brain text</text>
 <path d="M820,902 L820,958" fill="none" stroke="#7dcfff" stroke-width="1.6" marker-end="url(#e7dcfff)"/>
 <text x="40" y="700" font-family="Inter, Noto Sans, sans-serif" font-size="13" fill="#e8e6e1" font-weight="700" text-anchor="start">Legend</text>
@@ -250,7 +251,7 @@
 <text x="84" y="874" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="400" text-anchor="start">WebRTC (UDP) — bypasses edge</text>
 <line x1="40" y1="894" x2="76" y2="894" stroke="#e8e6e1" stroke-width="2"/>
 <text x="84" y="898" font-family="Inter, Noto Sans, sans-serif" font-size="12" fill="#e8e6e1" font-weight="400" text-anchor="start">HTTP / in-process</text>
-<text x="40" y="932" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start" font-style="italic">core uses host networking so ICE</text>
+<text x="40" y="932" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start" font-style="italic">edge + core use host networking so ICE</text>
 <text x="40" y="948" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start" font-style="italic">advertises the LAN address (D-58).</text>
 <text x="40" y="964" font-family="Inter, Noto Sans, sans-serif" font-size="11" fill="#8b8f98" font-weight="400" text-anchor="start" font-style="italic">Validated by spike S-1 first.</text>
 </svg>

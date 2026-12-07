@@ -36,10 +36,10 @@ for c in set(list(C.values())+[MUTED,INK]):
 a("</defs>")
 a(f'<rect width="{W}" height="{H}" fill="{BG}"/>')
 t(40,48,"Lyra v4 hybrid: system architecture",26,INK,700)
-t(40,74,"API brain, everything else local · one user, laptop + phone on LAN · D-58…D-66 · docs/v4/system-design.md",13,MUTED)
+t(40,74,"API brain, everything else local · one user, laptop + phone on LAN · D-58…D-67 · docs/v4/system-design.md v1.1",13,MUTED)
 
 # ---------- clients ----------
-box(40,110,290,330,C["client"],"Laptop browser","localhost:2000 (auto-paired)")
+box(40,110,290,330,C["client"],"Laptop browser","localhost:2000 (paired once, confirm)")
 chip(56,160,258,44,"Orb + transcript PWA",C["client"],"listening·thinking·speaking·looking")
 chip(56,212,258,44,"RTC client",C["client"],"getUserMedia AEC/NS/AGC · Opus")
 chip(56,264,258,44,"Perception worker",C["client"],"MediaPipe face+pose → features ≤2 Hz")
@@ -50,18 +50,18 @@ t(56,420,"it is never stored or sent to the API.",11,MUTED,italic=True)
 
 box(40,470,290,170,C["client"],"Phone (home LAN)","https://<laptop>.local")
 chip(56,520,258,44,"Same PWA, full-screen orb",C["client"],"wake lock · install to home")
-chip(56,572,258,44,"Pairing",C["client"],"QR one-time code → device token")
+chip(56,572,258,44,"Pairing",C["client"],"QR one-time code → device cookie")
 
 # ---------- edge ----------
-box(380,110,230,250,C["edge"],"edge  (Caddy)","bridge net · :443 LAN · :2000 local")
+box(380,110,230,250,C["edge"],"edge  (Caddy)","host net · :443 · lo:2000")
 chip(396,162,198,40,"TLS (internal CA)",C["edge"])
 chip(396,210,198,40,"Static PWA",C["edge"])
 chip(396,258,198,40,"Proxy /api /rtc /ws",C["edge"])
-chip(396,306,198,40,"Device-token check",C["edge"])
+chip(396,306,198,40,"CSP · header hygiene",C["edge"])
 
 # ---------- core ----------
 CX,CY,CW,CH=660,110,600,820
-box(CX,CY,CW,CH,C["core"],"core  (FastAPI · no ML deps)","host network · 127.0.0.1:2324 + WebRTC UDP · single DB writer")
+box(CX,CY,CW,CH,C["core"],"core  (FastAPI · no torch)","host network · 127.0.0.1:2324 + WebRTC UDP · auth · single DB writer")
 # transport + session
 def layer(y,h,label):
     a(f'<rect x="{CX+14}" y="{y}" width="{CW-28}" height="{h}" rx="8" fill="none" stroke="{LINE}" stroke-width="1"/>')
@@ -70,11 +70,11 @@ layer(160,64,"transport/")
 for i,(l,s) in enumerate([("WebRTC peer","aiortc · Opus"),("Data channels","control · keyframe"),("Signalling","/rtc/offer · pairing"),("/ws/text","text + tests")]):
     chip(CX+24+i*141,180,133,38,l,C["core"],s,11)
 layer(232,58,"session/")
-for i,(l,s) in enumerate([("SessionRegistry",None),("Session ↔ Connection","takeover → read-only"),("Reconnect ≤60 s","resume session")]):
+for i,(l,s) in enumerate([("Device auth","cookie · Origin allowlist"),("Session ↔ Connection","takeover → read-only"),("Reconnect ≤60 s","same device: instant")]):
     chip(CX+24+i*188,250,180,34,l,C["core"],s,11)
 # pipeline
 layer(298,250,"pipeline/  frames: System (never dropped) · Data/Control (dropped on interrupt, turn epoch)")
-r1=[("AudioIn","48k→16k"),("VAD","Silero CPU"),("TurnDetector","SmartTurn·TA silence"),("Hear","→ engine /asr")]
+r1=[("AudioIn","48k→16k"),("VAD","Silero · 32 ms"),("TurnDetector","SmartTurn CPU·TA"),("Hear","/asr ∥ /ser")]
 r2=[("AudioOut","20 ms paced"),("Speaker","→ engine /tts"),("Responder","ctx·brain·tools"),("TurnManager","user+agent states")]
 bw,gap=124,14; x0=CX+28
 for i,(l,s) in enumerate(r1): chip(x0+i*(bw+gap),320,bw,44,l,C["core"],s,12)
@@ -86,11 +86,11 @@ arrow([(x0+3*(bw+gap)+bw/2,364),(x0+3*(bw+gap)+bw/2,394)],C["core"])
 chip(x0,456,170,40,"SpeechScheduler",C["core"],"crisis>reply>ack>initiative",11)
 chip(x0+180,456,170,40,"ToolRunner",C["core"],"≤3 steps · ack >800 ms",11)
 chip(x0+360,456,176,40,"Observers",C["core"],"turn trace · metrics",11)
-t(x0,516,"barge-in: ≥400 ms speech, after 1.5 s AEC warm-up · no words in 1.5 s → resume",10,MUTED,mono=True)
-t(x0,532,"eager end-of-turn → speculative reply held until turn confirmed",10,MUTED,mono=True)
+t(x0,516,"barge-in: 400 ms speech → PauseSpeech · no words in 1.2 s → resume · words → epoch++",10,MUTED,mono=True)
+t(x0,532,"eager end-of-turn → speculative reply held; no tool side effects until confirmed",10,MUTED,mono=True)
 # bus
 a(f'<line x1="{CX+24}" y1="566" x2="{CX+CW-24}" y2="566" stroke="{C["core"]}" stroke-width="3" stroke-opacity="0.6"/>')
-t(CX+CW/2,560,"event bus  (UserTurnCompleted · AgentTurnCompleted · PerceptEvent · Session* · HealthChanged)",10,C["core"],600,"middle",mono=True)
+t(CX+CW/2,560,"event bus, best-effort  (archive + tool writes go straight to the DB writer)",10,C["core"],600,"middle",mono=True)
 layer(576,112,"domain/  pure logic, fake-clock tested")
 for i,(l,s) in enumerate([("Companion","mood·style·relation"),("Perception","presence·affect"),("Initiative","minds·ledger"),("Persona+Safety","crisis·injection")]):
     chip(CX+24+i*141,596,133,40,l,C["core"],s,11)
@@ -101,13 +101,13 @@ layer(762,150,"ports/ → adapters/   (only app.py wires them)")
 chip(CX+24,782,270,56,"BrainPort → egress gate",C["brain"],"kill switch · egress log · spend cap",11)
 chip(CX+306,782,270,56,"EngineClient",C["engine"],"HearPort · VoicePort · SeePort · EmbedPort",11)
 chip(CX+306,846,270,56,"brain adapters",C["brain"],"openai_compat (Gemini) · llama.cpp",11)
-chip(CX+24,846,270,56,"Store repos + DB writer",C["data"],"one writer task · WAL readers",11)
+chip(CX+24,846,270,56,"Store repos + DB writer",C["data"],"live > jobs > maintenance",11)
 
 # ---------- engine ----------
 EX=1320
 box(EX,110,290,450,C["engine"],"engine  (all local models)","bridge net · 127.0.0.1:2330")
 chip(EX+16,160,258,46,"GPU scheduler + VRAM ledger",C["engine"],"live asr>tts>see>batch · peak ≤5.9 GB",11)
-models=[("Whisper turbo + IndicConformer","GPU ~1.4 GB · resident"),("Indic-Mio TTS","GPU ~1.5 GB · fallback Kokoro/Piper CPU"),("SmolVLM2-500M","GPU ~1.1 GB · lazy, 10 min idle unload"),("Smart Turn v3","CPU"),("emotion2vec+ (voice affect)","CPU"),("multilingual-e5-small","CPU · embeddings")]
+models=[("Whisper turbo + IndicConformer","GPU ~1.4 GB · resident"),("Indic-Mio TTS","GPU ~1.5 GB · fallback Kokoro/Piper CPU"),("SmolVLM2-500M","GPU ~1.1 GB · lazy, own child process"),("Profiles H / L","L: brain-local VRAM reserved, CPU TTS"),("emotion2vec+ (voice affect)","CPU"),("multilingual-e5-small","CPU · embeddings")]
 for i,(l,s) in enumerate(models): chip(EX+16,216+i*54,258,46,l,C["engine"],s,11)
 t(EX+16,548,"VRAM figures are [est]; measured at G0h",10,MUTED,italic=True)
 
@@ -118,13 +118,13 @@ box(EX,624,290,110,C["brain"],"Brain API  (internet)","Gemini · OpenAI-compatib
 t(EX+14,690,"reply: gemini-3.5-flash",11,INK,mono=True)
 t(EX+14,706,"think: gemini-3.1-pro-preview",11,INK,mono=True)
 t(EX+14,722,"util:  gemini-3.5-flash-lite",11,INK,mono=True)
-box(EX,756,290,96,C["brain"],"brain-local  (profile)","llama.cpp · 127.0.0.1:2380")
-t(EX+14,820,"swap-back target (G11) and failover",11,INK)
+box(EX,756,290,96,C["brain"],"brain-local  (profile L)","llama.cpp · 127.0.0.1:2380")
+t(EX+14,820,"swap-back target (G11); no GPU failover in H",11,INK)
 t(EX+14,838,"Gemma 4 E4B → Qwen3.5-4B → Qwen3-4B",11,MUTED,mono=True)
 
 # ---------- data ----------
 box(660,960,600,120,C["data"],"data/  (host volume)",None)
-for i,(l,s) in enumerate([("lyra.db","SQLite WAL · 20 tables"),("sqlite-vec + FTS5","in lyra.db"),("audio/","opt-in (D-48)"),("backups/ · traces/","nightly · per-turn")]):
+for i,(l,s) in enumerate([("lyra.db","SQLite WAL · 22 tables"),("sqlite-vec + FTS5","in lyra.db"),("audio/","opt-in (D-48)"),("backups/ · traces/","nightly · per-turn")]):
     chip(676+i*144,1000,136,50,l,C["data"],s,11)
 
 # ---------- arrows ----------
@@ -143,7 +143,7 @@ arrow([(1236,810),(1290,810),(1290,330),(1320,330)],C["engine"])
 a(f'<text x="1284" y="470" transform="rotate(-90 1284 470)" font-family="JetBrains Mono, monospace" font-size="11" fill="{C["engine"]}" font-weight="600" text-anchor="middle">internal HTTP</text>')
 # core -> brain api / local
 arrow([(1236,874),(1302,874),(1302,680),(1320,680)],C["brain"])
-arrow([(1302,804),(1320,804)],C["brain"])
+arrow([(1302,804),(1320,804)],C["brain"],dash="4 4")
 a(f'<text x="1314" y="745" transform="rotate(-90 1314 745)" font-family="JetBrains Mono, monospace" font-size="11" fill="{C["brain"]}" font-weight="600" text-anchor="middle">brain text</text>')
 # core -> data
 arrow([(820,902),(820,958)],C["data"])
@@ -158,7 +158,7 @@ a(f'<line x1="{lx}" y1="{ly+170}" x2="{lx+36}" y2="{ly+170}" stroke="{INK}" stro
 t(lx+44,ly+174,"WebRTC (UDP) — bypasses edge",12,INK)
 a(f'<line x1="{lx}" y1="{ly+194}" x2="{lx+36}" y2="{ly+194}" stroke="{INK}" stroke-width="2"/>')
 t(lx+44,ly+198,"HTTP / in-process",12,INK)
-t(lx,ly+232,"core uses host networking so ICE",11,MUTED,italic=True)
+t(lx,ly+232,"edge + core use host networking so ICE",11,MUTED,italic=True)
 t(lx,ly+248,"advertises the LAN address (D-58).",11,MUTED,italic=True)
 t(lx,ly+264,"Validated by spike S-1 first.",11,MUTED,italic=True)
 a("</svg>")

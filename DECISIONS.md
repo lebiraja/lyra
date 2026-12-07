@@ -168,3 +168,10 @@ Lebi asked for a properly engineered architecture covering every feature, flow, 
 - **D-65 LAN access with device pairing** (Caddy internal CA, QR one-time code, hashed device tokens).
 - **D-66 Graceful, honest degradation**: canned lines in Lyra's voice, local-brain failover, a status chip naming the failed part.
 - Also: server-side face emotion (hsemotion) is removed in favour of browser blendshapes (no frames leave the browser).
+
+## D-67 — System design v1.1 after external review (2026-12-07)
+Lebi asked for the architecture to be reviewed by Antigravity workers with a minimal brief (run `20261207-104146-283b`: 2× `gemini-4-hydrogen-high`, 3× `gemini-4-hydrogen-medium`). 37 findings; 33 accepted, 1 partly, 1 kept as a measured risk, 2 rejected (`docs/v4/reviews/triage.md`).
+- **Mistake recorded:** v1.0 put `edge` on the bridge network while `core` was on host networking at `127.0.0.1`, so the proxy could never reach `core` (all five reviewers caught it). Both now use host networking.
+- **Mistake recorded:** v1.0's interrupt bumped the turn epoch, which discarded the speech that false-interruption resume needed. Now `PauseSpeech` / `ResumeSpeech` / `ConfirmInterrupt`.
+- **Mistake recorded:** v1.0 left `brain-local` outside the VRAM ledger and promised GPU failover that cannot fit next to ASR and TTS. Now engine profiles H and L; no GPU local failover in the POC (amends D-66).
+- Also: durable archive writes bypass the best-effort event bus; device auth by HttpOnly cookie + Origin allowlist with no silent auto-pair (amends D-65); no tool side effects during speculative replies; VAD and Smart Turn run in `core` on CPU; `egress.py` must accept tool messages (M1).
