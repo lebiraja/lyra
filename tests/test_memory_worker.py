@@ -8,7 +8,7 @@ import pytest
 from backend.config import MemorySettings
 from backend.memory.graph import GraphProjector
 from backend.memory.jobs import MemoryWorker
-from tests.test_memory_fakes import Env, FakeLLM, day
+from tests.test_memory_fakes import Env, FakeLLM
 
 FACT = {"facts": [{"predicate": "works_at", "object": "Acme", "canonical_key": "works_at:user", "source_turn_ids": ["t1"]}]}
 

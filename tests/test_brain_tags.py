@@ -1,6 +1,5 @@
 """Tests for ControlTagParser and ReissueGuard."""
 
-import pytest
 
 from backend.core.brain.tags import ControlTagParser, ReissueGuard
 

@@ -4,6 +4,16 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-07 — chore: repo cleanup
+
+**Type:** chore / fix
+**What:** Kept only what is needed.
+- **Git:** only `main` remains, locally and on GitHub. Deleted 13 merged remote branches, 10 local branches and 7 agent worktrees (`~/Projects/lyra-wt`). The one unmerged commit (`feat/v4-memory`: knowledge-store and worker tests) was carried in. Backup: tag `archive/pre-cleanup-2026-12-07` + bundle and diffs in `~/Projects/archive/lyra-2026-12-07-cleanup/`.
+- **Docs:** removed `docs/archive/` (4 v1–v3 plans) and the superseded `v4/architecture.md`, `roadmap.md`, `ui-redesign.md`, `rename-lyra.md`; index points to the tag.
+- **Code:** removed the unused v3 `HybridMemoryRetriever` + `HybridContextAssembler` and their three settings (built at startup, never used since `V4ContextAssembler`). Fixed the async-TTS `turn_id` NameError (FIXES). `make test` now uses `docker-compose.v4.yml`. Ruff is clean.
+- **Kept on purpose:** the v3 extractor/consolidator and Neo4j code (still wired, removal is design step M6 with migration 004, needs approval); `docker-compose.yml` (local-brain swap-back, Indic-Mio); `reference/` clones; both data volumes.
+- **Tests:** 482 passed, 1 skipped.
+
 ## 2026-12-07 — docs: how we work, docs synced, v4 POC merged
 
 **Type:** docs / config / milestone

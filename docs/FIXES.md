@@ -2,6 +2,13 @@
 
 Running log of significant fixes and the reasoning behind them.
 
+## 2026-12-07 — async TTS path raised NameError on every sentence
+
+- **Symptom:** with `TTS_PROVIDER=service` (Indic-Mio via `HybridTTS`), every spoken sentence would fail; found by `ruff` (F821) during the repo cleanup, never seen live because the default is `local`.
+- **Root cause:** `backend/core/pipeline.py:670` passed `turn_id=turn_id`, but no local `turn_id` exists in `speak()`; the id lives on `self.turn_id`.
+- **Fix:** `turn_id=str(self.turn_id or "")` at `backend/core/pipeline.py:670`.
+- **Verification:** `tests/test_pipeline.py::test_async_tts_receives_turn_id` fails on the old code, passes now; full suite 482 passed.
+
 ## 2026-11-10 — `make models` failed at its last step on a clean host
 
 - **Symptom:** `make models` downloaded the LLM, Kokoro, Piper and Silero, then exited non-zero at step "[5/5] Emotion Models" with `ModuleNotFoundError: No module named 'transformers'` (reproduced: `python3 -c "import transformers"` fails on this CachyOS host).

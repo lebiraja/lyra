@@ -13,6 +13,7 @@ Read this first. Newest entry on top.
 **Next step:** M0, spike S-1: an `aiortc` peer with `edge` + `core` on host networking, audio round trip from the laptop and from Lebi's phone (after installing Caddy's root CA), measuring echo cancellation on laptop speakers and latency. Then M1 (settings tree, composition root, `egress.py` accepting tool messages).
 
 ### Rules that bite (new)
+- **Cleanup 2026-12-07:** only `main` exists (local and remote); old branches, worktrees and docs are in the tag `archive/pre-cleanup-2026-12-07` and the bundle `~/Projects/archive/lyra-2026-12-07-cleanup/`. Older entries below may link to removed docs.
 - **Run the POC with `docker-compose.v4.yml`** (`make up-v4`). `make up` still uses the old multi-service file.
 - **`edge` and `core` will both use host networking** (D-58, D-67). Don't put `edge` back on the bridge network: it can't reach `core` on `127.0.0.1`.
 - **No GPU local-brain failover in profile H.** It doesn't fit next to Whisper and the TTS (design §6.1).

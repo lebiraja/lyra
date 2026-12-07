@@ -50,10 +50,8 @@ from backend.core.personas import PersonaRegistry
 from backend.core.pipeline import LatencyStats
 from backend.db import Database
 from backend.memory.consolidator import SessionMemoryConsolidator
-from backend.memory.context_assembler import HistoryContextAssembler, HybridContextAssembler
 from backend.memory.extractor import ShadowMemoryExtractor
 from backend.memory.neo4j_store import create_semantic_memory_store
-from backend.memory.retriever import HybridMemoryRetriever
 
 
 @asynccontextmanager
@@ -74,27 +72,10 @@ async def lifespan(app: FastAPI):
         app.state.graph_store,
         enabled=settings.MEMORY_ENABLED,
     )
-    app.state.memory_retriever = HybridMemoryRetriever(
-        app.state.store,
-        app.state.graph_store,
-        recent_message_limit=settings.MEMORY_RECENT_MESSAGE_LIMIT,
-        semantic_limit=settings.MEMORY_SEMANTIC_LIMIT,
-    )
     app.state.memory_consolidator = SessionMemoryConsolidator(
         app.state.store,
         app.state.graph_store,
     )
-    if settings.MEMORY_ENABLED and settings.MEMORY_HYBRID_RETRIEVAL:
-        app.state.context_assembler = HybridContextAssembler(
-            app.state.store,
-            app.state.memory_retriever,
-            settings.LLM_MAX_TOKENS,
-        )
-    else:
-        app.state.context_assembler = HistoryContextAssembler(
-            app.state.store,
-            settings.LLM_MAX_TOKENS,
-        )
 
     # Brain (D-49/D-52): an API in the POC, local llama.cpp after the swap; both behind BrainClient.
     app.state.egress_log = EgressLog(app.state.store.db)
@@ -218,7 +199,7 @@ async def lifespan(app: FastAPI):
     await app.state.store.close()
 
 
-app = FastAPI(title="Lyra", version="4.0.0-poc.2", lifespan=lifespan)
+app = FastAPI(title="Lyra", version="4.0.0-poc.3", lifespan=lifespan)
 from backend.api import memory_rest  # noqa: E402
 
 app.include_router(rest.router, prefix="/api")

@@ -667,7 +667,7 @@ class ConversationPipeline:
             sent_lang = "ta" if chunk_tts_language(spoken) == "Tamil" else "en"
             synth_async = getattr(self.tts, "synthesize_async", None)
             if synth_async is not None:
-                pcm = await synth_async(spoken, sent_lang, turn_id=turn_id)
+                pcm = await synth_async(spoken, sent_lang, turn_id=str(self.turn_id or ""))
             else:
                 pcm = await loop.run_in_executor(None, self.tts.synthesize, spoken, sent_lang)
             if not pcm:
