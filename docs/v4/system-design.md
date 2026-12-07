@@ -54,6 +54,10 @@ Most *domain* code from the v4 tracks is sound and is kept: `brain/` (egress, br
 
 ## 4. System overview
 
+![Lyra v4 system architecture](diagrams/system-architecture.svg)
+
+Diagram source: `diagrams/system-architecture.py` (regenerate the SVG/PNG after changes).
+
 ```
  Laptop browser ─┐                                    ┌──────────────── engine (GPU) ───────────────┐
  Phone (LAN) ────┤  HTTPS / WebRTC                    │ ASR: Whisper large-v3-turbo + IndicConformer │
