@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+numpy
+torch
+transformers
+torchao
+miocodec
+soundfile

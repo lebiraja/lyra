@@ -4,13 +4,32 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 
 | Part | Current | Source of truth |
 |---|---|---|
-| backend | 3.0.1 | `backend/main.py` (`FastAPI(version=...)`) |
-| frontend | 2.0.0 | `frontend/package.json` |
-| WS protocol | 3 (implicit) | `docs/API.md`, `frontend/src/types/protocol.ts` |
+| backend | 4.0.0-poc.2 | `backend/main.py` (`FastAPI(version=...)`) |
+| frontend | 3.0.0-poc.1 | `frontend/package.json` |
+| WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 1.5.0 | this file |
+| docs | 2.3.0 | this file |
 
 ## Unreleased
+
+### docs 2.2.0 → 2.3.0 (2026-12-07)
+- `CONTRIBUTING.md`, GitHub templates; CLAUDE.md, README, HANDOVER, BLOCKERS, architecture/API/docker docs synced to the running POC.
+
+### backend 4.0.0-poc.1 → 4.0.0-poc.2 (2026-12-07)
+- `EMBEDDING_MODEL` default e5-small (384-d); `BRAIN_UTIL_TIMEOUT_S` in `.env.example`; model script fixes; `make up-v4` targets. No behaviour change in the voice path.
+
+### docs 2.1.0 → 2.2.0 (2026-12-07)
+- System design v1.1 after five external reviews (`docs/v4/reviews/`), D-67, diagram regenerated.
+
+### docs 2.0.0 → 2.1.0 (2026-12-07)
+- New `docs/v4/system-design.md` and `docs/research/2026-12-architecture-patterns.md`; D-58…D-66.
+
+### v4 hybrid POC (one PR, 2026-12-05)
+- **backend 3.0.1 → 4.0.0-poc.1:** `BrainClient` API brain (Gemini via OpenAI-compatible endpoint) with egress log/kill switch/spend cap; tagged-frame protocol v4; Lyra rename with `medusa` alias and `lyra.db` copy-on-start; archive memory (migrations 001–003) and jobs; local glance (SmolVLM2); companion state (mood, style, relationship, initiative); V4 context assembler (`<now>` last, cache-stable prefix); Indic-Mio TTS service client with Kokoro/Piper fallback; eval kit and soak driver.
+- **frontend 2.0.0 → 3.0.0-poc.1:** Marginalia UI, perception worker (MediaPipe in browser), generated Zod protocol, vitest.
+- **WS protocol 3 → 4:** `hello`/takeover, tagged binary frames (0x01 mic, 0x02 TTS, 0x03 keyframe), close codes 4400/4409. Source of truth `backend/api/protocol.py`.
+- **persona 1.1.0 → 2.0.0:** `lyra.yaml` (+ bible), `medusa` kept as alias.
+- **docs 1.5.0 → 2.0.0:** architecture, API, docker and index synced to the POC.
 
 ### docs 1.4.1 → 1.5.0 (2026-12-04)
 - Hybrid POC (D-49…D-53): new `docs/v4/hybrid-poc.md`; plan, checklist, DECISIONS, BLOCKERS (B-6, B-7), HANDOVER, user-model, CLAUDE.md, README and the docs index updated.

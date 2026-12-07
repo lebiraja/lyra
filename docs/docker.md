@@ -1,47 +1,62 @@
 # Docker
 
+Describes the system as it runs today. Target deployment: [`v4/system-design.md`](v4/system-design.md) v1.1 (not built).
+
 ## Prerequisites
 - Docker + Compose v2
-- NVIDIA driver + `nvidia-container-toolkit` (the `llm` service reserves the GPU)
-- ~5 GB disk for model weights
+- NVIDIA driver + `nvidia-container-toolkit` (backend reserves the GPU for Whisper)
+- ~5 GB disk for models
+- `.env` with `BRAIN_API_KEY`, `BRAIN_MODEL_REPLY/THINK/UTIL` (brain is an API)
 
-## First run
+## Run (standalone v4 stack, project `lyra-v4`)
 ```bash
-cp .env.example .env          # set HF_TOKEN (only used for downloads)
-make models                   # one-time, ~3 GB into ./models/ (Whisper + emotion models fetch on first start)
-make up                       # build + start all three services
+cp .env.example .env          # set BRAIN_* and HF_TOKEN (downloads only)
+make models                   # one-time into ./models/ (kokoro, silero, piper-tamil)
+docker compose -f docker-compose.v4.yml up -d --build
 ```
-Open http://localhost:2000. The first backend start still downloads Whisper and the emotion models; after that no network is needed.
+Open http://localhost:2000. Whisper, SER, FER, e5 and SmolVLM2 weights download on first use into `lyra_whisper-cache`. The Piper Tamil voice is `models/piper-tamil/ta_IN-Valluvar-medium.onnx` (from `Jeyaram-K/piper-tamil-voices`, ValluvarNeural-medium).
 
-## Services & ports
+## Services (`docker-compose.v4.yml`)
 | Service | Container | Host port | Notes |
 |---|---|---|---|
-| llm | clarity-llm | 127.0.0.1:2380 | llama.cpp server, GPU, loads the GGUF in ~30–60 s |
-| backend | clarity-backend |  127.0.0.1:2324 | waits for llm healthcheck; ONNX engines load in ~30 s |
-| frontend | clarity-frontend | 2000 | nginx; the only port meant for the browser |
+| backend | lyra-backend | 127.0.0.1:2324 → 2323 | GPU; `env_file: .env`; forces `SEMANTIC_MEMORY_ENABLED=false`, `TTS_PROVIDER=local` |
+| frontend | lyra-frontend | 2000 | nginx; proxies `/api`, `/ws` to `backend:2323`; waits for backend healthy |
 
-Volumes: `./models/*` mounted read-only; `clarity-data` holds the SQLite db (`medusa.db`); `whisper-cache` holds Hugging Face downloads (Whisper, SER); `./logs` holds `medusa.log` (daily rotation, 30 days).
+No `llm`, `neo4j` or `tts` service in this file. Only the brain API call leaves the host.
+
+Healthchecks: backend `GET /api/health` every 15 s (5 retries, 240 s start period for model load); frontend `wget` on `:2000` every 30 s.
+
+## Volumes
+| Mount | Purpose |
+|---|---|
+| `./models/{kokoro,silero,piper-tamil}` (ro) | TTS and VAD models |
+| `lyra_whisper-cache` | Hugging Face cache (Whisper, SER, FER, embeddings, VLM) |
+| `lyra_clarity-data` (pinned name, D-41) | `/app/data`: `lyra.db`, archive audio. Never create an empty replacement |
+| `./logs` | `lyra.log`, daily rotation, 30 days |
+
+`Dockerfile.backend` installs `libxcb1 libgl1 libglib2.0-0` (needed by the FER stack).
+
+## Legacy `docker-compose.yml`
+Older multi-service file, not the current run path. Profiles: `local-brain` (`llm`, llama.cpp on `127.0.0.1:2380`, for `BRAIN_PROVIDER=local` swap-back, G11), `voice` (`tts`, Indic-Mio on internal 8081, `TTS_PROVIDER=service`), `memory` (`neo4j`). `make up/down/logs/build/clean` target this file; the v4 stack uses `make up-v4 / down-v4 / logs-v4`.
 
 ## Commands
 ```bash
-make up / make down / make logs
-make test          # unit + protocol tests (no models needed; source bind-mounted)
-make lint          # ruff on backend/tests + tsc on frontend
+docker compose -f docker-compose.v4.yml logs -f backend
+docker compose -f docker-compose.v4.yml down
+make test          # backend pytest with source bind-mounted; fake engines, no GPU (474 passed)
 make test-smoke    # real-model smoke tests (after make models)
-make dev           # vite dev server on :5173, proxies to a running backend
-make clean         # down + remove volumes
+make dev           # vite dev server :5173 against a running backend
 ```
+Offline test run: `docker run --network none` with `backend`, `tests`, `scripts`, `config` mounted.
 
-## End-to-end voice check (no microphone needed)
-Speaks a synthesized question at the live stack and asserts on transcript, reply, and audio:
+End-to-end voice checks (synthesized speech, no mic):
 ```bash
-docker compose exec -e PYTHONPATH=/app backend python tests/e2e_voice_client.py     # English
-docker compose exec -e PYTHONPATH=/app backend python tests/e2e_tamil_client.py     # Tamil
-docker compose exec -e PYTHONPATH=/app backend python tests/e2e_personas_client.py  # Lyra: typed turn, greeting, cross-session memory
+docker compose -f docker-compose.v4.yml exec -e PYTHONPATH=/app backend python tests/e2e_voice_client.py
 ```
+`e2e_tamil_client.py` and `e2e_personas_client.py` speak the older v3 messages (`set_session`), which `ws.py` still accepts until design step M5.
 
 ## Troubleshooting
-- **llm unhealthy** — check `docker compose logs llm`; usually a missing/incomplete GGUF (`make models` resumes).
-- **GPU not found** — `nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker`.
-- **VRAM pressure** (other apps using the GPU): lower `--ctx-size` in `docker-compose.yml`.
-- **Backend can't load ONNX models** — paths under `./models/` must match `scripts/download_models.sh` layout.
+- **backend unhealthy at start**: model load takes minutes; check `docker logs lyra-backend`.
+- **Brain errors / canned replies**: check `BRAIN_API_KEY`, `GET /api/health` (`brain.breaker`), `GET /api/brain/egress` (kill switch, spend cap).
+- **GPU not found**: `nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker`.
+- **Piper Tamil missing**: Tamil falls back to Kokoro; check `models/piper-tamil/`.

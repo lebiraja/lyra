@@ -123,7 +123,7 @@ class FacialEmotionRecognizer:
 
     def __init__(self) -> None:
         try:
-            from hsemotion_onnx import HSEmotionRecognizer
+            from hsemotion_onnx.facial_emotions import HSEmotionRecognizer
             logger.info("Loading FER model: EmotiEffNet-B0 (ONNX)")
             self._recognizer = HSEmotionRecognizer(model_name="enet_b0_8_best_afew")
             logger.info("FER ready")

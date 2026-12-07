@@ -14,7 +14,7 @@ Each phase follows the same workflow:
 - [x] D-41…D-48 (Lyra rename, total recall, user model, human behaviours, one voice, audio opt-in) recorded (2026-11-24)
 - [ ] 👤 Audio archive: keep the default `ARCHIVE_AUDIO=false`, or turn it on (D-48)
 - [x] D-49…D-53 (hybrid POC: API brain, everything else local) recorded (2026-12-04)
-- [ ] 👤 Brain API provider, account and key; confirm no-training/retention terms (B-6)
+- [x] 👤 Brain API provider, account and key (Gemini, 2026-12-05); retention terms still to read (B-6 closed)
 - [ ] 👤 Confirm `MEMORY_JOBS_BRAIN=api` for the POC, or choose `off` (B-7)
 - [ ] 👤 D-1 final VRAM profile: confirmed by G0 (expected Profile A for the end state; Profile H for the POC, G0h)
 - [ ] 👤 Lyra voice reference clip chosen (Indic-Mio sample or own clip) at G3
@@ -25,13 +25,25 @@ Each phase follows the same workflow:
 - [ ] Self-label 50 clips for emotion (~15 min) (P7, G6)
 - [ ] Blind A/B listening sheet, 40 sentences (~20 min) (P3, G3)
 - [ ] Accept gated licences on Hugging Face if a fallback model needs it (Indic-Speak, Indic-Transcribe)
-- [ ] Approve the memory migration PR (P6, CLAUDE.md rule)
-- [ ] Approve migration `003_archive_user_model.sql` (P6)
+- [x] Approve the memory migration PR (P6, CLAUDE.md rule) (PR #21, 2026-12-07)
+- [x] Approve migration `003_archive_user_model.sql` (P6) (approved with the PR #21 merge, 2026-12-07)
 - [ ] Sunday "felt like a friend" rating, 1–5, for G10 (from P7 on, ~10 s/week)
 - [ ] Review the Lyra persona bible (`config/personas/lyra_bible.yaml`) and edit her tastes/quirks (P7, ~10 min)
 - [ ] Final "feels like a friend" sign-off (P9)
 
 ---
+
+## System design rework (D-58…D-66, `system-design.md` §19)
+- [ ] M0 Spike S-1: aiortc in host network, laptop + phone audio round trip, AEC and latency measured
+- [ ] M1 Settings tree, composition root, ports/adapters (brain, store)
+- [ ] M2 `engine` service: ASR, TTS, VLM, SER, embeddings; GPU scheduler + VRAM ledger
+- [ ] M3 Frame pipeline, TurnManager, SpeechScheduler, observers (turn trace)
+- [ ] M4 Tool-calling Responder, core blocks in the prompt
+- [ ] M5 WebRTC transport, protocol v5, device pairing, Caddy edge
+- [ ] M6 Migration 004 (bi-temporal facts, core blocks, drop v3 tables)
+- [ ] 👤 Approve migration 004
+- [ ] M7 Orb + transcript PWA
+- [ ] M8 Docs, eval gates, soak
 
 ## P0: Hygiene fixes (no new models)
 - [ ] **Rename to Lyra** per [rename-lyra.md](rename-lyra.md): `lyra.yaml` + `medusa` alias, `lyra.db` copy-on-start, `lyra.log`, titles, `lyra.session` fallback, compose `lyra-*` with the data volume **pinned by `name:`**, tests + docs identifiers

@@ -4,6 +4,44 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-07 — docs: how we work, docs synced, v4 POC merged
+
+**Type:** docs / config / milestone
+**What:** Brought every top-level doc up to the current state and wrote down how we work.
+- **New:** `CONTRIBUTING.md` (issue → PR flow, commits without AI trailers, code rules, tests, docs-sync table, approvals, AI agents, reference/ rules, releases), `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/{bug,feature,config}`.
+- **Rewritten:** `CLAUDE.md` (technical map of today's code + rules that bite), `README.md` (POC status, quick start, design diagram), `docs/architecture.md`, `docs/docker.md`, `docs/API.md` (current system, by the docs-keeper agent).
+- **Updated:** `HANDOVER.md` (new entry), `BLOCKERS.md` (B-4 and B-6 closed, B-8 phone CA added), checklist ticks, docs index.
+- **Config:** `make up-v4 / down-v4 / logs-v4`; `scripts/download_models.sh` fixes the Piper Tamil URL (401) and skips the GGUF unless `LOCAL_BRAIN=1`; `.env.example` gains `BRAIN_UTIL_TIMEOUT_S`; `EMBEDDING_MODEL` default is now e5-small (D-57).
+- **Milestone:** PR #21 merged to `main` with Lebi's go-ahead, which also approves migrations 001–003.
+
+**Next:** M0 spike S-1 (needs B-8).
+
+## 2026-12-07 — docs: system design v1.1 after five external reviews
+
+**Type:** decision / review
+**What:** Five Antigravity workers (2 high, 3 medium) reviewed `docs/v4/system-design.md` with a minimal brief; outputs saved unedited in `docs/v4/reviews/r1…r5`. Claude verified their code claims (`egress.py:17`, `vad.py:10`, `jobs.py:31`, `search.py:133`, `docker-compose.v4.yml:48`) and triaged 37 findings (`docs/v4/reviews/triage.md`): 33 accepted, 1 partly, 1 risk, 2 rejected.
+- **Design v1.1:** edge + core on host networking; engine VRAM profiles H/L; interruption split into pause/confirm; durable writes outside the event bus; cookie device auth, Origin allowlist, pairing lockout; no tool side effects while speculating; VAD/Smart Turn in core; SER wired; 24→48 kHz resampler; synchronous crisis check with `exclude_from_memory`; synchronous forget purge; priority DB writer; 22-table schema with `facts.object_entity_id` replacing `edges`; mobile text input, reduced motion, shutter indicator; M5 keeps the v4 WS until M7. Diagram regenerated.
+- **Decision:** D-67.
+
+**Next:** spike S-1 (also tests the phone CA install and real-speaker barge-in).
+
+## 2026-12-07 — docs: v4 system design (architecture rework)
+
+**Type:** decision / plan
+**What:** Audited the merged v4 code (god-object pipeline, two memory systems, two protocols, unwired modules, no echo cancellation, ML inside the app process) and studied Pipecat, LiveKit Agents, Graphiti, Mem0 and Letta (new clones in `reference/`) plus the November corpus. Lebi chose: WebRTC audio, own frame pipeline, SQLite without Neo4j, laptop + phone on LAN, tool-calling brain, swap-back kept as a hard requirement, orb + transcript UI, graceful degradation.
+- **New:** `docs/v4/system-design.md` (services, core layers, frames, turn-taking, engine/GPU scheduler, brain tools and prompt budget, memory tiers, 20-table schema, protocol v5, UI, 30 failure rows, tests, repo layout, migration M0–M8), `docs/research/2026-12-architecture-patterns.md`.
+- **Decisions:** D-58…D-66.
+
+**Next:** spike S-1 (aiortc in host network, laptop + phone, AEC and latency), then M1.
+**Blockers:** migration 004 needs Lebi's approval when it lands.
+
+## 2026-12-05 — feat: v4 hybrid POC integrated on one branch
+
+**Type:** feature / refactor
+**What:** All tracks merged into `feat/lyra-v4-hybrid` and wired: API brain + egress, protocol v4 websocket, Lyra rename, archive memory + jobs, local glance, companion (`<now>`, mood, style, relationship, initiative loop), V4 context assembler, TTS service client, eval kit. 474 backend tests pass (Docker, no network).
+**Not done / open:** GPU/model gates (G0h…G11), 30-min soak, blind A/B, memory migrations 001–003 need Lebi's approval, embedder/sherpa deps not yet in the image, `TTS_PROVIDER=service` untested against real Indic-Mio.
+**Next:** open the PR, Lebi approves migrations, run `make preflight` and G0h on the GPU box.
+
 ## 2026-12-04 — docs: hybrid POC (API brain, everything else local)
 
 **Type:** decision / plan

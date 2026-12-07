@@ -2,7 +2,7 @@
 
     docker compose exec -e PYTHONPATH=/app backend python tests/e2e_personas_client.py
 
-Verifies: Medusa persona answers a typed turn, greets proactively on a fresh
+Verifies: Lyra persona answers a typed turn, greets proactively on a fresh
 session, and remembers across sessions.
 """
 
@@ -47,7 +47,7 @@ async def talk(persona_id: str, message: str, *, expect_greeting=False):
         if expect_greeting:
             out = await _recv_until_listening(ws, expect_greeting=True)
             assert out["persona"] == persona_id
-            assert out["greeting"], "Medusa should greet first"
+            assert out["greeting"], "Lyra should greet first"
             print(f"  [{persona_id}] greeting: {out['greeting'][:80]}…")
         await ws.send(json.dumps({"type": "user_text", "text": message}))
         out = await _recv_until_listening(ws)
@@ -57,16 +57,16 @@ async def talk(persona_id: str, message: str, *, expect_greeting=False):
 
 
 async def main():
-    print("Medusa answers a typed turn:")
-    await talk("medusa", "I feel stuck in my career.")
+    print("Lyra answers a typed turn:")
+    await talk("lyra", "I feel stuck in my career.")
 
-    print("\nMedusa greets proactively + remembers:")
-    await talk("medusa", "Work was rough but the demo went well, I'm relieved.", expect_greeting=True)
+    print("\nLyra greets proactively + remembers:")
+    await talk("lyra", "Work was rough but the demo went well, I'm relieved.", expect_greeting=True)
     print("  (memory summary written on disconnect)")
 
-    # New Medusa session should load the memory and greet with continuity.
-    print("\nSecond Medusa session (should remember the demo):")
-    out = await talk("medusa", "Hey again.", expect_greeting=True)
+    # New Lyra session should load the memory and greet with continuity.
+    print("\nSecond Lyra session (should remember the demo):")
+    out = await talk("lyra", "Hey again.", expect_greeting=True)
     print(f"  recall greeting: {out['greeting'][:120]}")
 
     print("\nE2E PERSONAS: PASS")

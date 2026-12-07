@@ -1,56 +1,65 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code (and any agent) working in this repository. How we work as a team is in [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short technical map.
 
 ## What this is
 
-Bilingual (English + Tamil) voice companion called **Lyra** (D-41). Today (v3) everything runs locally. The v4 **POC is hybrid (D-49, `docs/v4/hybrid-poc.md`)**: the brain LLM runs through an API, while ASR, voice, emotion, face, embeddings and storage stay local; the brain is swapped for a local model at gate G11, which returns to fully local. It was formerly named Medusa (persona) and Clarity (`clarity-*` containers). Code identifiers still say `medusa`/`clarity` until the P0 rename PR (`docs/v4/rename-lyra.md`). In v3 nothing leaves the machine after the one-time model download; in the POC only brain request text does (egress rules: `hybrid-poc.md` §7).
+**Lyra** is a bilingual (English, Tamil, Tanglish) voice companion for one person (Lebi). She listens, answers in one consistent voice, glances through the camera when asked, remembers everything, and over time behaves like a friend.
+
+Current state: the **v4 hybrid POC** (D-49…D-57, `docs/v4/hybrid-poc.md`). The **brain LLM runs through an API** (Gemini, OpenAI-compatible endpoint, key in `.env`); ASR, voice, emotion, vision, embeddings and storage are **local**. The brain is swapped for a local model at gate **G11** (a hard requirement), which returns Lyra to fully local.
+
+The **target structure** is `docs/v4/system-design.md` v1.1 (D-58…D-67): WebRTC audio, an own frame pipeline, `edge`/`core`/`engine` processes, tool-calling brain, SQLite-only memory, orb + transcript PWA, laptop + phone on LAN. Code below describes what runs **today**; new structural work follows the design and its migration plan (§19, steps M0–M8).
+
+Old names: persona Medusa and containers `clarity-*`. The code is renamed to Lyra; `medusa` stays as a persona alias and the data volume is pinned as `lyra_clarity-data`.
 
 ## Commands
 
-Everything runs in Docker (needs NVIDIA GPU + `nvidia-container-toolkit`); see `Makefile`.
+Everything runs in Docker (NVIDIA GPU + `nvidia-container-toolkit`).
 
 ```bash
-cp .env.example .env && make models   # one-time, ~4 GB into ./models/ (gitignored)
-make up / down / logs                 # build + run llm, backend, frontend
-make test                             # docker compose run --rm --no-deps backend pytest -q
-make test-smoke                       # real ONNX models, needs `make models`
-make dev                              # vite dev server (:5173) against a running backend
+cp .env.example .env                     # set BRAIN_API_KEY and BRAIN_MODEL_* (never commit .env)
+make models                              # one-time: Kokoro, Piper Tamil, Silero into ./models/ (LOCAL_BRAIN=1 also fetches the GGUF)
+make up-v4 / down-v4 / logs-v4           # the v4 POC stack: backend + frontend (docker-compose.v4.yml)
+make test                                # unit + protocol tests, fake engines, no GPU or models
+make test-smoke                          # real ONNX models, needs `make models`
+make lint                                # ruff + tsc
+make preflight                           # refuse to start if the GPU is already busy
 ```
 
-Single test: `docker compose run --rm --no-deps backend pytest -q tests/test_pipeline.py::test_name`
+Open http://localhost:2000. Backend `127.0.0.1:2324` (host 2323 is taken by another service).
 
-Default pytest run excludes `smoke` (`addopts = "-m 'not smoke'"`). Unit/protocol tests use fake STT/TTS/LLM/VAD from `tests/conftest.py`, so no models or GPU are needed. Live-stack end-to-end checks (synthesized speech, no mic): `docker compose exec -e PYTHONPATH=/app backend python tests/e2e_voice_client.py` (also `e2e_tamil_client.py`, `e2e_personas_client.py`). No linter is configured. Frontend build: `cd frontend && npm run build` (runs `tsc` first).
+Single test: `docker compose run --rm --no-deps backend pytest -q tests/test_x.py::test_name`. If compose networking fails ("address pools exhausted"), run `docker network prune -f`, or test without compose: `docker run --rm --network none -v $PWD/backend:/app/backend -v $PWD/tests:/app/tests -v $PWD/scripts:/app/scripts:ro -v $PWD/config:/app/config:ro -v $PWD/tts_service:/app/tts_service lyra-v4-backend pytest -q`.
 
-Ports: frontend (nginx) `:2000`, backend `127.0.0.1:2324` (host 2323 is taken by another service), llm `127.0.0.1:2380`. Containers talk by service name (`http://llm:8080/v1`).
+Default pytest excludes `smoke`. Unit tests use fakes (`tests/conftest.py`, `tests/fakes_brain.py`), so no models, GPU or network. Live checks without a mic: `docker compose -f docker-compose.v4.yml exec -e PYTHONPATH=/app backend python tests/e2e_voice_client.py` (also `e2e_tamil_client.py`, `e2e_personas_client.py`). Frontend: `cd frontend && npm run build` (runs `tsc`), `npx vitest run`.
 
-## Architecture
+## Architecture today
 
-Three compose services: `llm` (llama.cpp serving Qwen3-4B GGUF, GPU), `backend` (FastAPI: VAD + STT + TTS + pipeline + SQLite), `frontend` (nginx + Vite/React SPA, proxies `/api` and `/ws`). An optional `neo4j` service lives behind `--profile memory`. GPU budget is ~4.8 GB of 6 GB, so don't add resident GPU models casually.
+Compose (`docker-compose.v4.yml`): `backend` (FastAPI, GPU) and `frontend` (nginx + Vite/React). The older `docker-compose.yml` keeps `llm` (llama.cpp) behind profile `local-brain`, `tts` (Indic-Mio) behind `voice`, `neo4j` behind `memory`.
 
-**Wiring:** `backend/main.py` `lifespan` constructs everything once and hangs it on `app.state` (store, llm, stt, tts router, `make_vad` factory, memory extractor/retriever/consolidator, context assembler, optional SER/FER emotion models). `backend/api/ws.py` makes one `ConversationPipeline` per WebSocket connection, each with its own stateful VAD. Settings are all env-driven in `backend/config.py`.
+- **Wiring:** `backend/main.py` `lifespan` builds everything on `app.state`: store, brain (`make_brain` + `BrainLLM` adapter, egress log, breaker), memory services (`backend/memory/services.py`), STT, TTS (`TTSRouter`, or `HybridTTS` when `TTS_PROVIDER=service`), VAD factory, SER/FER, glance stage. `backend/api/ws.py` creates per connection a `ConversationPipeline`, a `Companion` and a `V4ContextAssembler`, plus an initiative loop.
+- **Turn:** mic PCM → Silero turn detector → Whisper (language) → brain stream (API) → `SentenceSegmenter` → `clean_for_speech` → TTS (en Kokoro, ta Piper) → tagged binary WS frames. `backend/core/pipeline.py` is still the central (too big) file; the design replaces it.
+- **Brain:** `backend/core/brain/` (base, `openai_compat`, `local_llama`, `egress`, `factory`, `tags`). `[think]/[look]/[mood:x]` tags today; tool calls in the design (D-62).
+- **Context:** `backend/core/context_v4.py`: system prompt + frozen profile, history, then `<now>` (time, language, camera, perception, mood, style, memories) prefixed to the last user turn (D-55, cache-stable).
+- **Companion:** `backend/core/companion.py` owns percept state, scene note, PAD mood, style hint, relationship level and the initiative engine.
+- **Memory:** archive-first SQLite (`lyra.db`, migrations `backend/migrations/001–003`), `backend/memory/` v4 (archive writer, jobs worker, hybrid FTS5 + vector search, knowledge, forget, export). Old v3 memory modules still exist and are removed in design step M6.
+- **Protocol v4:** source of truth `backend/api/protocol.py` (Pydantic); Zod generated by `scripts/gen_zod.py` into `frontend/src/types/protocol.gen.ts`; human doc `docs/API.md`.
+- **Settings:** env-driven classes in `backend/config.py` (one tree in the design, M1).
 
-**Turn pipeline** (`backend/core/pipeline.py`, the central file): mic PCM (16 kHz int16) → Silero turn detector → faster-whisper STT (sets language) → llama.cpp stream → `SentenceSegmenter` → `clean_for_speech()` (strips markdown, emojis, emoticons) → `TTSRouter` (en → Kokoro, ta → Piper, 24 kHz out) → binary WS frames. State machine: `listening → transcribing → generating → speaking`. STT/TTS run in thread executors; never block the event loop.
+## Rules that bite
 
-**Easy to break:**
-- *Echo guard:* by default the mic is ignored while the assistant is busy plus `ECHO_TAIL_S` after playback ends, otherwise it hears itself and loops. `ALLOW_BARGE_IN=true` (headphones only) switches to full-duplex interruption, which cancels the LLM and TTS tasks and sends `interrupted`.
-- *Language routing:* STT language probability < 0.7 falls back to `en`; Tamil falls back to Kokoro if the Piper model is missing.
-- *Protocol is duplicated:* WS message shapes live in `docs/API.md` and `frontend/src/types/protocol.ts` (Zod). Change both together with `backend/api/ws.py`.
-- *History windowing:* `pipeline._windowed_messages` fits the 8k context using a ~4 chars/token heuristic.
+- **Only the brain adapters touch the network at runtime**, text and labels only (no audio, pixels, keyframes, embeddings, DB). The egress log stores sizes and hashes, never bodies. An allow-list test enforces it.
+- **Secrets only in `.env`**: never in git, logs, docs, issues or PRs. Rotate the Gemini key after the POC.
+- **6 GB VRAM.** No new resident GPU model without a VRAM line and a measurement. No GPU local-brain failover in profile H (design §6.1).
+- **The archive is the source of truth.** No user-visible knowledge without a `source_turn_id`.
+- **Never rename a compose volume key without pinning `name:`** (the data volume is `lyra_clarity-data`).
+- **One voice (D-47).**
+- **Keep brain, hear, see as interfaces**: the swap-back must be config plus gates, not a rewrite.
+- **Echo:** on speakers the mic hears Lyra; barge-in stays off (`ALLOW_BARGE_IN=false`) until WebRTC AEC lands (M5).
+- **Protocol changes** touch `protocol.py`, the generated Zod (`gen_zod.py`) and `docs/API.md` together.
+- **Migrations need Lebi's approval** before merge.
 
-**Memory (layered, behind interfaces):** `backend/memory/interfaces.py` defines the Protocol contracts. SQLite (`backend/db.py`, `medusa.db`) holds sessions, messages, events, `memories` (per-session summaries), and memory artifacts. `ShadowMemoryExtractor` writes artifacts per turn; `HybridMemoryRetriever` + `HybridContextAssembler` build prompt context when `MEMORY_ENABLED` and `MEMORY_HYBRID_RETRIEVAL` are on, else `HistoryContextAssembler` (plain recent history). `SessionMemoryConsolidator` summarizes on disconnect or session switch, and the summaries fill the `{memory}` slot of the persona prompt. The Neo4j semantic graph is off by default (`SEMANTIC_MEMORY_ENABLED=false`); `create_semantic_memory_store()` presumably returns `None` then [?].
+## Where things are recorded
 
-**Persona:** only `config/personas/medusa.yaml` exists (`proactive` greets first, `cross_session_memory`). Persona is locked per session in `sessions.persona`. The prompt forbids invented shared history and bans emojis, markdown and long replies because the output is spoken.
+Read `HANDOVER.md` first. Activity → `STATUS.md`; decisions and recorded mistakes → `DECISIONS.md` (append-only); waiting on a person → `BLOCKERS.md`; versions → `VERSIONS.md`; bug fixes → `docs/FIXES.md`; every doc → `docs/README.md`. Plans and design: `docs/v4/` (`system-design.md` first, then `plan.md`, `checklist.md`, `hybrid-poc.md`), research in `docs/research/`, external reviews in `docs/v4/reviews/`. `reference/` holds read-only third-party clones (only its README is tracked).
 
-**Emotion (opt-in, CPU):** `backend/core/emotion.py` fuses voice SER (wav2vec2) and face FER (EmotiEffNet ONNX) into a behavior hint injected into the prompt via `emotion_context()`. Weights and thresholds are in `config.py`.
-
-## Repo notes
-
-- Logs go to `./logs/medusa.log` (daily rotation, 30 days), mounted into the container.
-- `docs/` holds `architecture.md`, `API.md`, `docker.md`, `FIXES.md`, plus planning docs. Some are stale: `docker.md` and `README.md` still describe the old 5-persona (Clarity/Engineer/Friend…) setup, `tests/conftest.py` `FakePersonaRegistry` still mocks a Clarity persona, and `docs/API.md` calls the greeting a "Friend persona" feature.
-- Read `HANDOVER.md` first (its "rules that bite" list matters). Activity goes in `STATUS.md`, decisions in `DECISIONS.md` (append-only), people-blocked items in `BLOCKERS.md`, versions in `VERSIONS.md`, and bug fixes in `docs/FIXES.md`. `docs/README.md` indexes every doc.
-- v4 is an **approved plan, not built yet**:
-  - `docs/v4/plan.md` (master plan), `checklist.md`, `user-model.md` (total-recall archive + user model), `persona.md` (human behaviours) and `rename-lyra.md`
-  - backed by `docs/research/`
-  - Model numbers are mostly unverified, so the gates in plan.md §20 decide before a model is adopted.
-- Do not commit `.env` or anything under `models/`, `data/`, `logs/`.
+Never commit `.env`, `models/`, `data/`, `logs/`, or anything in `reference/` except its README.

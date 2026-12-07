@@ -1,3 +1,5 @@
+> **Superseded (2026-12-07):** the UI is now an abstract orb + transcript (D-64, [system-design.md §12](system-design.md#12-ui-orb--transcript-mobile-first-pwa)).
+
 # Lyra v4: UI Redesign (proposal)
 
 **Status:** PROPOSAL, no code changed · **Date:** 2026-11-10 · Context: [UI audit](../research/2026-11-current-state-audit.md#4-ui-audit-frontendsrc) · [architecture](architecture.md)

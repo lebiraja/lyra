@@ -143,3 +143,35 @@ Format: `ID · date · status (proposed / accepted / superseded) · decision · 
 **Consequences:** P2 splits into P2H (interfaces + local hear/see providers) and the E4B-specific work, which moves to the swap phase PS. G1 and G2 re-scope to G1h/G2h (local VLM and POC ASR); the original G1/G2 re-run in PS only if Profile A is tried. The `llm` service moves behind a `local-brain` compose profile. VRAM drops to ~3.6–4.4 GB [est]. New failure rows E33–E36. New blockers B-6 (provider and key) and B-7 (confirm the memory-job egress default).
 
 **Honest cost:** Lebi's words, and over time the text of his archive, go to a third party. The reason is speed of building and testing the pipeline; the mitigation is §7 of the spec and a short POC window.
+
+## D-54 — One PR for the whole v4 hybrid POC (2026-12-05)
+Lebi asked for P0–P9 plus swap-back prep in a single PR instead of one per phase. Built by parallel tracks (brain, voice, UI, percept, friend, eval) merged into `feat/lyra-v4-hybrid`. **Deviation:** the per-phase "small, independently green PR" rule is waived; review is by track (see PR body). Hardware/human gates (G0h…G11, soak, blind A/B, 50-clip labelling) cannot be passed unattended and stay open in `docs/v4/checklist.md`.
+
+## D-55 — `<now>` rides in the final user message (2026-12-05)
+The volatile block is prefixed to the current user turn rather than sent as a second system message, so the system prompt and history stay byte-identical for prompt caching and hosted APIs that reject mid-conversation system messages still work. Fixes audit §3.2.
+
+## D-56 — TTS provider is opt-in (2026-12-05)
+`TTS_PROVIDER=local` (Kokoro/Piper) stays the default; `service` switches to the Indic-Mio container via `HybridTTS` with Kokoro/Piper fallback. Keeps the POC runnable before the voice model is downloaded and licence-checked.
+
+## D-57 — Embedder: multilingual-e5-small for the POC (2026-12-05)
+EmbeddingGemma needs sentence-transformers ≥ 5 and transformers ≥ 4.56 (gated), which would move the image off transformers 4.47 used by the SER model. POC uses `intfloat/multilingual-e5-small` (384-d, Tamil-capable) with sentence-transformers 3.3.1; `EMBEDDING_MODEL`/`EMBEDDING_DIM` are config. Revisit at the swap. Also: standalone `docker-compose.v4.yml` (backend + frontend only), Piper Tamil from `Jeyaram-K/piper-tamil-voices`, `BRAIN_UTIL_TIMEOUT_S=25` for background JSON jobs, embedder failures back off 5 min.
+
+## D-58…D-66 — v4 system design (2026-12-07)
+Lebi asked for a properly engineered architecture covering every feature, flow, UI, DB and service, with edge cases, after researching similar projects. Spec: `docs/v4/system-design.md`; research: `docs/research/2026-12-architecture-patterns.md`. Lebi chose each option below on 2026-12-07.
+- **D-58 WebRTC for audio** (aiortc, peer-to-peer), control on a data channel, text-only WebSocket kept. **Deviation:** `core` runs with host networking so ICE advertises the LAN address; it reaches `engine` and `brain-local` on `127.0.0.1`. Validated by spike S-1 first; coturn is the fallback.
+- **D-59 Own small frame pipeline** (Pipecat/LiveKit patterns: frame priority classes, turn epochs, speech handles, observers), no framework dependency.
+- **D-60 Three processes:** `edge` (Caddy), `core` (no ML deps), `engine` (all local models, GPU scheduler, VRAM ledger). `brain-local` stays a profile.
+- **D-61 SQLite + sqlite-vec + FTS5, single writer, Neo4j dropped**; bi-temporal facts; v3 memory tables migrated and removed by migration 004 (needs Lebi's approval).
+- **D-62 Brain actions are tool calls** (`look`, `recall`, `remember`, `forget`, `set_reminder`, `think`); only `[mood:x]` stays a tag. Supersedes the tag routing of D-24/`tags.py`.
+- **D-63 Design for the local brain** (8k context, ≤ 3 tool steps); G11 remains a hard requirement.
+- **D-64 UI is an abstract orb + transcript**, mobile-first PWA. Supersedes the Marginalia voice line (`ui-redesign.md`).
+- **D-65 LAN access with device pairing** (Caddy internal CA, QR one-time code, hashed device tokens).
+- **D-66 Graceful, honest degradation**: canned lines in Lyra's voice, local-brain failover, a status chip naming the failed part.
+- Also: server-side face emotion (hsemotion) is removed in favour of browser blendshapes (no frames leave the browser).
+
+## D-67 — System design v1.1 after external review (2026-12-07)
+Lebi asked for the architecture to be reviewed by Antigravity workers with a minimal brief (run `20261207-104146-283b`: 2× `gemini-4-hydrogen-high`, 3× `gemini-4-hydrogen-medium`). 37 findings; 33 accepted, 1 partly, 1 kept as a measured risk, 2 rejected (`docs/v4/reviews/triage.md`).
+- **Mistake recorded:** v1.0 put `edge` on the bridge network while `core` was on host networking at `127.0.0.1`, so the proxy could never reach `core` (all five reviewers caught it). Both now use host networking.
+- **Mistake recorded:** v1.0's interrupt bumped the turn epoch, which discarded the speech that false-interruption resume needed. Now `PauseSpeech` / `ResumeSpeech` / `ConfirmInterrupt`.
+- **Mistake recorded:** v1.0 left `brain-local` outside the VRAM ledger and promised GPU failover that cannot fit next to ASR and TTS. Now engine profiles H and L; no GPU local failover in the POC (amends D-66).
+- Also: durable archive writes bypass the best-effort event bus; device auth by HttpOnly cookie + Origin allowlist with no silent auto-pair (amends D-65); no tool side effects during speculative replies; VAD and Smart Turn run in `core` on CPU; `egress.py` must accept tool messages (M1).
