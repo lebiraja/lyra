@@ -155,3 +155,16 @@ The volatile block is prefixed to the current user turn rather than sent as a se
 
 ## D-57 — Embedder: multilingual-e5-small for the POC (2026-12-05)
 EmbeddingGemma needs sentence-transformers ≥ 5 and transformers ≥ 4.56 (gated), which would move the image off transformers 4.47 used by the SER model. POC uses `intfloat/multilingual-e5-small` (384-d, Tamil-capable) with sentence-transformers 3.3.1; `EMBEDDING_MODEL`/`EMBEDDING_DIM` are config. Revisit at the swap. Also: standalone `docker-compose.v4.yml` (backend + frontend only), Piper Tamil from `Jeyaram-K/piper-tamil-voices`, `BRAIN_UTIL_TIMEOUT_S=25` for background JSON jobs, embedder failures back off 5 min.
+
+## D-58…D-66 — v4 system design (2026-12-07)
+Lebi asked for a properly engineered architecture covering every feature, flow, UI, DB and service, with edge cases, after researching similar projects. Spec: `docs/v4/system-design.md`; research: `docs/research/2026-12-architecture-patterns.md`. Lebi chose each option below on 2026-12-07.
+- **D-58 WebRTC for audio** (aiortc, peer-to-peer), control on a data channel, text-only WebSocket kept. **Deviation:** `core` runs with host networking so ICE advertises the LAN address; it reaches `engine` and `brain-local` on `127.0.0.1`. Validated by spike S-1 first; coturn is the fallback.
+- **D-59 Own small frame pipeline** (Pipecat/LiveKit patterns: frame priority classes, turn epochs, speech handles, observers), no framework dependency.
+- **D-60 Three processes:** `edge` (Caddy), `core` (no ML deps), `engine` (all local models, GPU scheduler, VRAM ledger). `brain-local` stays a profile.
+- **D-61 SQLite + sqlite-vec + FTS5, single writer, Neo4j dropped**; bi-temporal facts; v3 memory tables migrated and removed by migration 004 (needs Lebi's approval).
+- **D-62 Brain actions are tool calls** (`look`, `recall`, `remember`, `forget`, `set_reminder`, `think`); only `[mood:x]` stays a tag. Supersedes the tag routing of D-24/`tags.py`.
+- **D-63 Design for the local brain** (8k context, ≤ 3 tool steps); G11 remains a hard requirement.
+- **D-64 UI is an abstract orb + transcript**, mobile-first PWA. Supersedes the Marginalia voice line (`ui-redesign.md`).
+- **D-65 LAN access with device pairing** (Caddy internal CA, QR one-time code, hashed device tokens).
+- **D-66 Graceful, honest degradation**: canned lines in Lyra's voice, local-brain failover, a status chip naming the failed part.
+- Also: server-side face emotion (hsemotion) is removed in favour of browser blendshapes (no frames leave the browser).

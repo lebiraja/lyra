@@ -4,6 +4,16 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-07 — docs: v4 system design (architecture rework)
+
+**Type:** decision / plan
+**What:** Audited the merged v4 code (god-object pipeline, two memory systems, two protocols, unwired modules, no echo cancellation, ML inside the app process) and studied Pipecat, LiveKit Agents, Graphiti, Mem0 and Letta (new clones in `reference/`) plus the November corpus. Lebi chose: WebRTC audio, own frame pipeline, SQLite without Neo4j, laptop + phone on LAN, tool-calling brain, swap-back kept as a hard requirement, orb + transcript UI, graceful degradation.
+- **New:** `docs/v4/system-design.md` (services, core layers, frames, turn-taking, engine/GPU scheduler, brain tools and prompt budget, memory tiers, 20-table schema, protocol v5, UI, 30 failure rows, tests, repo layout, migration M0–M8), `docs/research/2026-12-architecture-patterns.md`.
+- **Decisions:** D-58…D-66.
+
+**Next:** spike S-1 (aiortc in host network, laptop + phone, AEC and latency), then M1.
+**Blockers:** migration 004 needs Lebi's approval when it lands.
+
 ## 2026-12-05 — feat: v4 hybrid POC integrated on one branch
 
 **Type:** feature / refactor

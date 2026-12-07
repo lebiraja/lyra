@@ -1,3 +1,5 @@
+> **Superseded for structure (2026-12-07)** by [system-design.md](system-design.md) (D-58…D-66). Kept for history.
+
 # Lyra v4: Perceptive Companion Architecture (proposal)
 
 > **Superseded for decisions by [plan.md](plan.md) (2026-11-11).** Kept as design rationale. Where they differ, plan.md wins (e.g. the brain is Gemma 4 E4B with native audio, the voice is Indic-Mio, and Neo4j is on by default as a projection).

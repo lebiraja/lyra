@@ -6,7 +6,7 @@ Shallow clones (`--depth 1`, no LFS blobs, git hooks disabled) of open-source pr
 - **Findings** are in [`../docs/research/2026-11-reference-repos.md`](../docs/research/2026-11-reference-repos.md).
 - **Re-create** with the clone script recorded in that doc (§ Re-clone).
 
-Cloned 2026-11-10:
+Cloned 2026-11-10 (last four rows added 2026-12-07):
 
 | Dir | Upstream | Commit | Last commit | Licence | Why it's here |
 |---|---|---|---|---|---|
@@ -26,6 +26,10 @@ Cloned 2026-11-10:
 | `LiiLk_Local-AI-Companion` | github.com/LiiLk/Local-AI-Companion | 73a71c6 | 2026-10-01 | MIT | Pipeline-first companion; live-mic ASR benchmark methodology |
 | `lhl_voicechat2` | github.com/lhl/voicechat2 | 07b4209 | 2024-10-12 | Apache-2.0 | Older minimal WS voice chat (Opus in browser) |
 | `TEN-framework_ten-framework` | github.com/TEN-framework/ten-framework | 00ef978d | 2026-11-10 | TEN licence (Apache-based, read terms) | TEN VAD / turn detection, agent graph |
+| `livekit_agents` | github.com/livekit/agents | b1093cc | 2026-12-07 | Apache-2.0 | Speech handles, user/agent states, false-interruption resume, AEC warm-up |
+| `letta-ai_letta` | github.com/letta-ai/letta | 8816d3a | 2026-10-18 | Apache-2.0 | Core memory blocks (public repo is now mostly docs) |
+| `mem0ai_mem0` | github.com/mem0ai/mem0 | cae3d8c | 2026-11-27 | Apache-2.0 | Additive memory extraction + profile summary |
+| `getzep_graphiti` | github.com/getzep/graphiti | 736cc2a | 2026-12-01 | Apache-2.0 | Bi-temporal facts (valid/invalid, created/expired) |
 | `AI4Bharat_IndicConformerASR` | github.com/AI4Bharat/IndicConformerASR | 3a4c52d | 2025-06-20 | MIT | Tamil ASR model links (NeMo) |
 | `Satyamku88_Vision_AI_bot` | github.com/Satyamku88/Vision_AI_bot | c924587 | 2025-04-21 | none found | Toy YOLO + face-ID + Vosk loop (low value; kept for completeness) |
 

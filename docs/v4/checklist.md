@@ -33,6 +33,18 @@ Each phase follows the same workflow:
 
 ---
 
+## System design rework (D-58…D-66, `system-design.md` §19)
+- [ ] M0 Spike S-1: aiortc in host network, laptop + phone audio round trip, AEC and latency measured
+- [ ] M1 Settings tree, composition root, ports/adapters (brain, store)
+- [ ] M2 `engine` service: ASR, TTS, VLM, SER, embeddings; GPU scheduler + VRAM ledger
+- [ ] M3 Frame pipeline, TurnManager, SpeechScheduler, observers (turn trace)
+- [ ] M4 Tool-calling Responder, core blocks in the prompt
+- [ ] M5 WebRTC transport, protocol v5, device pairing, Caddy edge
+- [ ] M6 Migration 004 (bi-temporal facts, core blocks, drop v3 tables)
+- [ ] 👤 Approve migration 004
+- [ ] M7 Orb + transcript PWA
+- [ ] M8 Docs, eval gates, soak
+
 ## P0: Hygiene fixes (no new models)
 - [ ] **Rename to Lyra** per [rename-lyra.md](rename-lyra.md): `lyra.yaml` + `medusa` alias, `lyra.db` copy-on-start, `lyra.log`, titles, `lyra.session` fallback, compose `lyra-*` with the data volume **pinned by `name:`**, tests + docs identifiers
 - [ ] Unicode-aware tokeniser in `retriever.py`, `extractor.py`, `neo4j_store.py`, with a **failing-first** test using a Tamil memory (audit §3.1)

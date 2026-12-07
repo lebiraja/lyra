@@ -8,9 +8,12 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 | frontend | 3.0.0-poc.1 | `frontend/package.json` |
 | WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 2.0.0 | this file |
+| docs | 2.1.0 | this file |
 
 ## Unreleased
+
+### docs 2.0.0 → 2.1.0 (2026-12-07)
+- New `docs/v4/system-design.md` and `docs/research/2026-12-architecture-patterns.md`; D-58…D-66.
 
 ### v4 hybrid POC (one PR, 2026-12-05)
 - **backend 3.0.1 → 4.0.0-poc.1:** `BrainClient` API brain (Gemini via OpenAI-compatible endpoint) with egress log/kill switch/spend cap; tagged-frame protocol v4; Lyra rename with `medusa` alias and `lyra.db` copy-on-start; archive memory (migrations 001–003) and jobs; local glance (SmolVLM2); companion state (mood, style, relationship, initiative); V4 context assembler (`<now>` last, cache-stable prefix); Indic-Mio TTS service client with Kokoro/Piper fallback; eval kit and soak driver.
