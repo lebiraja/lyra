@@ -9,7 +9,7 @@ import pytest
 from backend.memory.archive import ArchiveWriter, AudioWrite, SignalsWrite
 from backend.memory.audio import AudioArchive
 from backend.memory.export import DEFAULT_INCLUDE, GROUPS, export_zip
-from tests.test_memory_fakes import Env, day
+from tests.test_memory_fakes import Env
 
 TAMIL = "எனக்கு பிரியாணி ரொம்ப பிடிக்கும்"
 

@@ -73,7 +73,7 @@ def test_protocol_constants():
 
 
 def test_generated_protocol_files_not_stale():
-    if not (REPO_ROOT_FRONTEND := SCHEMA_PATH.parents[2]).exists():
+    if not SCHEMA_PATH.parents[2].exists():
         pytest.skip("frontend/ not mounted in this test container")
 
     combined = build_combined_schema()

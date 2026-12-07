@@ -3,7 +3,7 @@
 import pytest
 
 from backend.memory.rebuild import clear_derived, rebuild_memory, reindex_archive
-from tests.test_memory_fakes import Env, FakeLLM, day, make_services
+from tests.test_memory_fakes import Env, FakeLLM, make_services
 
 FACTS = {"facts": [{"predicate": "works_at", "object": "Acme", "canonical_key": "w", "source_turn_ids": ["t1"]}],
          "episode_note": "Talked about work.", "entities": [{"name": "Priya", "type": "person"}]}

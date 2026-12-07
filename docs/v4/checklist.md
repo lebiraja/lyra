@@ -46,7 +46,7 @@ Each phase follows the same workflow:
 - [ ] M8 Docs, eval gates, soak
 
 ## P0: Hygiene fixes (no new models)
-- [ ] **Rename to Lyra** per [rename-lyra.md](rename-lyra.md): `lyra.yaml` + `medusa` alias, `lyra.db` copy-on-start, `lyra.log`, titles, `lyra.session` fallback, compose `lyra-*` with the data volume **pinned by `name:`**, tests + docs identifiers
+- [ ] **Rename to Lyra** per [rename-lyra.md](https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md): `lyra.yaml` + `medusa` alias, `lyra.db` copy-on-start, `lyra.log`, titles, `lyra.session` fallback, compose `lyra-*` with the data volume **pinned by `name:`**, tests + docs identifiers
 - [ ] Unicode-aware tokeniser in `retriever.py`, `extractor.py`, `neo4j_store.py`, with a **failing-first** test using a Tamil memory (audit §3.1)
 - [ ] Remove the duplicate summary injection (`retriever.py:97` vs `_load_prompt`) + test (audit §3.3)
 - [ ] Prompt order: emotion/memory fragments after history (audit §3.2). TTFT before/after recorded in the PR

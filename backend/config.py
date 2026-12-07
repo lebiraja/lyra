@@ -62,9 +62,6 @@ class Settings(BaseSettings):
     EMOTION_SER_MODEL: str = "superb/wav2vec2-base-superb-er"
 
     MEMORY_ENABLED: bool = True
-    MEMORY_HYBRID_RETRIEVAL: bool = True
-    MEMORY_RECENT_MESSAGE_LIMIT: int = 8
-    MEMORY_SEMANTIC_LIMIT: int = 8
     MEMORY_CONSOLIDATE_ON_SWITCH: bool = True
 
     # Semantic memory graph store (off until runtime wiring is enabled)

@@ -2,12 +2,12 @@
 
 **Status:** APPROVED PLAN (2026-11-10, rev 2026-11-24: Lyra rename, total-recall archive, user model, human-likeness; rev 2026-12-04: hybrid POC with an API brain, D-49…D-53), implementation not started · **Owner:** Lebi · **Checklist:** [checklist.md](checklist.md)
 **Supersedes the decision content of** [architecture.md](architecture.md) and [roadmap.md](roadmap.md). Those stay as background and rationale; where they differ, **this file wins**.
-**Companion specs (as binding as this file, for their area):** [user-model.md](user-model.md) (archive + user model, D-42/D-43/D-48) · [persona.md](persona.md) (Lyra's personality and human behaviours, D-44…D-47) · [rename-lyra.md](rename-lyra.md) (D-41) · **[hybrid-poc.md](hybrid-poc.md) (D-49…D-53: API brain for the POC, everything else local; wins over this file for the POC until gate G11)** · [ui-redesign.md](ui-redesign.md)
+**Companion specs (as binding as this file, for their area):** [user-model.md](user-model.md) (archive + user model, D-42/D-43/D-48) · [persona.md](persona.md) (Lyra's personality and human behaviours, D-44…D-47) · [rename-lyra.md](https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md) (D-41) · **[hybrid-poc.md](hybrid-poc.md) (D-49…D-53: API brain for the POC, everything else local; wins over this file for the POC until gate G11)** · [ui-redesign.md](ui-redesign.md)
 **Evidence:** [audit](../research/2026-11-current-state-audit.md) · [model landscape](../research/2026-11-model-landscape.md) · [similar projects](../research/2026-11-similar-projects.md) · [reference repos](../research/2026-11-reference-repos.md) · [human-likeness](../research/2026-11-human-likeness.md) · [user modelling](../research/2026-11-user-modelling-memory.md)
 
 > **POC mode (D-49):** until gate G11 the brain is an API and hear/see run on local models; Gemma 4 E4B (Profile A) becomes a swap-back candidate. Sections 3, 4, 6.3, 6.4, 15, 16, 18, 20 and 21 carry **POC** notes; the full POC design is in [hybrid-poc.md](hybrid-poc.md).
 
-> **Name:** the product, persona and voice are **Lyra** (D-41, formerly Medusa/Clarity). Code identifiers still say `medusa`/`clarity` until the P0 rename PR ([rename-lyra.md](rename-lyra.md)).
+> **Name:** the product, persona and voice are **Lyra** (D-41, formerly Medusa/Clarity). Code identifiers still say `medusa`/`clarity` until the P0 rename PR ([rename-lyra.md](https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md)).
 
 Conventions:
 - `[est]` = estimate, to be replaced by a measured number at the named gate.
@@ -78,7 +78,7 @@ Full text is in `DECISIONS.md`.
 - v4.1 deferrals
 
 **Revision 2026-11-24 (D-41…D-48), from Lebi's "store everything, rename to Lyra, one voice, more human" request:**
-- **D-41** the name is Lyra everywhere ([rename-lyra.md](rename-lyra.md))
+- **D-41** the name is Lyra everywhere ([rename-lyra.md](https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md))
 - **D-42** total-recall archive: every turn verbatim, plus per-turn signals, stored locally forever; everything else is a rebuildable projection
 - **D-43** layered user model: archive → signals → knowledge → understanding (reflection: insights, routines, style, mood timeline, open loops) → profile
 - **D-44** human behaviours: mirrored length and energy, reactions, anti-repetition, clarifying, callbacks, visual backchannel (spoken only after G8)
@@ -678,7 +678,7 @@ All responses are JSON and errors use `{error:{code, message}}`.
 | `NEO4J_ENABLED` | `true` | projection on/off |
 | `PREFLIGHT_MAX_FOREIGN_VRAM_MB` | `300` | |
 
-Added by the 2026-11-24 revision: `TTS_FALLBACK` (`text` \| `kokoro_piper`, default `text`, D-47) · `BACKCHANNEL_LEVEL` (`off`, spoken only after G8, persona.md §5.3) · `RELATIONSHIP_LEVEL_PIN` (empty = computed) · `ARCHIVE_AUDIO`, `ARCHIVE_AUDIO_DAYS`, `REFLECTION_HOUR`, `REFLECTION_IMPORTANCE_TRIGGER`, `OPEN_LOOP_MAX_FOLLOWUPS`, `ARCHIVE_RETRIEVAL` (user-model.md §9) · `DB_PATH` default becomes `data/lyra.db` (rename-lyra.md).
+Added by the 2026-11-24 revision: `TTS_FALLBACK` (`text` \| `kokoro_piper`, default `text`, D-47) · `BACKCHANNEL_LEVEL` (`off`, spoken only after G8, persona.md §5.3) · `RELATIONSHIP_LEVEL_PIN` (empty = computed) · `ARCHIVE_AUDIO`, `ARCHIVE_AUDIO_DAYS`, `REFLECTION_HOUR`, `REFLECTION_IMPORTANCE_TRIGGER`, `OPEN_LOOP_MAX_FOLLOWUPS`, `ARCHIVE_RETRIEVAL` (user-model.md §9) · `DB_PATH` default becomes `data/lyra.db` (https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md).
 
 Added by the 2026-12-04 revision (POC): `BRAIN_PROVIDER`, `BRAIN_API_KEY`, `BRAIN_BASE_URL`, `BRAIN_MODEL_REPLY/THINK/UTIL`, `BRAIN_ENABLED`, `BRAIN_FALLBACK`, `BRAIN_DAILY_USD_CAP`, `BRAIN_TTFT_TIMEOUT_S`, `MEMORY_JOBS_BRAIN`, `GLANCE_PROVIDER` (table in [hybrid-poc.md](hybrid-poc.md) §8). `LLM_*` become the `local_llama` provider's settings. `HEAR_MODE` is `transcript_first` under Profile H.
 
@@ -876,7 +876,7 @@ Each phase is one or more issues → `fix/…`, `feat/…` or `refactor/…` bra
 | Archive grows without bound | L | L | text is ~1–2 MB per 100 h of talk; audio is opt-in with retention; `make backup` + export |
 | User model becomes wrong or creepy (bad insight, sensitive inference) | M | H | ≥ 2 evidence turns from ≥ 2 days; sensitive categories banned; every item shows its source and can be dismissed; G10 checks |
 | Companion dependence | M | H | healthy-companion rules (persona.md §6), social-time signal, no engagement hooks |
-| Rename orphans the data volume | L | H | volume pinned with `name:`; `docker compose config` check in the rename PR (rename-lyra.md) |
+| Rename orphans the data volume | L | H | volume pinned with `name:`; `docker compose config` check in the rename PR (https://github.com/lebiraja/lyra/blob/archive/pre-cleanup-2026-12-07/docs/v4/rename-lyra.md) |
 | Text-only fallback feels broken when TTS dies | M | M | pre-rendered `voice_tired` line in her voice; breaker recovers mid-session; `kokoro_piper` opt-in |
 
 ---

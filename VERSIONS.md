@@ -4,13 +4,19 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 
 | Part | Current | Source of truth |
 |---|---|---|
-| backend | 4.0.0-poc.2 | `backend/main.py` (`FastAPI(version=...)`) |
+| backend | 4.0.0-poc.3 | `backend/main.py` (`FastAPI(version=...)`) |
 | frontend | 3.0.0-poc.1 | `frontend/package.json` |
 | WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 2.3.0 | this file |
+| docs | 2.4.0 | this file |
 
 ## Unreleased
+
+### backend 4.0.0-poc.2 → 4.0.0-poc.3 (2026-12-07)
+- Fix: async TTS `turn_id` NameError. Removed unused v3 hybrid retriever/assembler and `MEMORY_HYBRID_RETRIEVAL`, `MEMORY_RECENT_MESSAGE_LIMIT`, `MEMORY_SEMANTIC_LIMIT`.
+
+### docs 2.3.0 → 2.4.0 (2026-12-07)
+- Removed old and superseded plans (kept at tag `archive/pre-cleanup-2026-12-07`).
 
 ### docs 2.2.0 → 2.3.0 (2026-12-07)
 - `CONTRIBUTING.md`, GitHub templates; CLAUDE.md, README, HANDOVER, BLOCKERS, architecture/API/docker docs synced to the running POC.

@@ -156,3 +156,24 @@ async def test_muted_drops_audio(make_pipeline):
     pipeline.muted = True
     await pipeline.handle_audio(b"\x00\x00" * 512)
     assert pipeline._turn_task is None
+
+
+async def test_async_tts_receives_turn_id(make_pipeline):
+    """Regression: pipeline.py passed an undefined `turn_id` to synthesize_async (TTS_PROVIDER=service),
+    so every spoken sentence raised NameError."""
+
+    class AsyncTTS:
+        def __init__(self) -> None:
+            self.turn_ids: list[str] = []
+
+        async def synthesize_async(self, text: str, language: str = "en", *, turn_id: str = "") -> bytes:
+            self.turn_ids.append(turn_id)
+            return b"\x00\x00" * 240
+
+    tts = AsyncTTS()
+    pipeline = make_pipeline(tts=tts)
+    await pipeline.set_session(None)
+    await pipeline.handle_text("hello")
+    await _wait_for_turn(pipeline)
+    assert tts.turn_ids, "async TTS was never called"
+    assert all(isinstance(t, str) for t in tts.turn_ids)
