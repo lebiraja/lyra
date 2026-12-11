@@ -4,6 +4,13 @@ Activity log, newest first. One entry per feature, fix, refactor, config change,
 
 ---
 
+## 2026-12-11 — docs: remaining plan tracked in GitHub milestones
+
+**Type:** docs / planning
+**What:** Turned the design (M0–M8), the open gates and the full end-to-end testing into 77 issues (#23–#99) in 8 milestones, with epic #100. Added `scripts/progress.py` and `make progress` (writes `PROGRESS.md`).
+**Found while checking the code:** the crisis line in `canned.py` is never played (#25); emotion2vec+ is not in the code (#44); `sherpa-onnx` is missing, so IndicConformer cannot run (#38); 7 gates have no runner (#34); `soak.py` defaults to a wrong WebSocket path (#35).
+**Next:** milestone H1.
+
 ## 2026-12-07 — chore: repo cleanup
 
 **Type:** chore / fix

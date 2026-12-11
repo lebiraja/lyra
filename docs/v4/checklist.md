@@ -1,5 +1,7 @@
 # Lyra v4: Checklist
 
+> **2026-12-11: the remaining work is tracked in GitHub**, in milestones H1–H7 and v4.0.0 (epic [#100](https://github.com/lebiraja/lyra/issues/100), status in [PROGRESS.md](../../PROGRESS.md)). The issues win over the boxes below: much of P0–P8 merged in PR #21 without being ticked here. This file stays as the detailed reference.
+
 Executable companion to [plan.md](plan.md). Section numbers (§) refer to plan.md. Rev 2026-11-24 adds the Lyra rename, the archive and user model ([user-model.md](user-model.md)) and human-likeness ([persona.md](persona.md)).
 
 Each phase follows the same workflow:
