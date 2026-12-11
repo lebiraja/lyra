@@ -1,4 +1,4 @@
-.PHONY: models up down build logs up-v4 down-v4 logs-v4 test test-smoke lint dev clean preflight
+.PHONY: models up down build logs up-v4 down-v4 logs-v4 test test-smoke lint dev clean preflight progress
 
 # One-time model download into ./models/ (Kokoro, Piper Tamil, Silero; LOCAL_BRAIN=1 adds the ~2.5 GB GGUF).
 # Whisper, emotion and embedding models auto-download on first backend start.
@@ -45,6 +45,10 @@ lint:
 # Refuse to start when another process holds the GPU (FORCE=1 overrides; Profile H needs ~4.7 GB free)
 preflight:
 	bash scripts/preflight.sh
+
+# Regenerate PROGRESS.md from the GitHub milestones (host-side, needs gh)
+progress:
+	python3 scripts/progress.py
 
 # Frontend dev server (vite) against a running backend
 dev:

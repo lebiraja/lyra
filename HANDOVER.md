@@ -4,6 +4,16 @@ Read this first. Newest entry on top.
 
 ---
 
+## 2026-12-11 IST
+
+**State:** no product code changed. The remaining work is in GitHub: 8 milestones (H1–H7 for the hybrid, then v4.0.0 for the local brain), epic #100, status in `PROGRESS.md` (`make progress`).
+
+**Next step:** milestone H1. Ready now, no dependencies: #24 (CI), #25 (crisis line is not wired), #26, #31 (needs approval), #34. With Lebi: #23 (phone spike), #27 (first live pass).
+
+### Rules that bite (new)
+- **The repo is public.** No personal details, transcripts or eval data in issues, PRs or reports.
+- **The GitHub issues win over `docs/v4/checklist.md`**, whose boxes were not ticked when PR #21 merged.
+
 ## 2026-12-07 IST
 
 **State:** the v4 hybrid POC is **built and merged to `main`** (PR #21, D-54): API brain (Gemini) with egress log, kill switch, spend cap and breaker; protocol v4 websocket; Lyra rename; archive memory (migrations 001–003, approved by the merge); companion (mood, style, relationship, initiative); local glance; eval kit. Runs with `make up-v4` (backend + frontend only). 474 backend tests pass. A new structure is designed and externally reviewed: `docs/v4/system-design.md` v1.1 (D-58…D-67).

@@ -8,9 +8,12 @@ SemVer per part. Bump every part you change. Unreleased changes are logged under
 | frontend | 3.0.0-poc.1 | `frontend/package.json` |
 | WS protocol | 4 | `docs/API.md`, `frontend/src/types/protocol.ts` |
 | persona (medusa → lyra in P0) | 1.1.0 | `config/personas/medusa.yaml` (human-touch prompt, July 2026) |
-| docs | 2.4.0 | this file |
+| docs | 2.5.0 | this file |
 
 ## Unreleased
+
+### docs 2.4.0 → 2.5.0 (2026-12-11)
+- `PROGRESS.md` generated from GitHub milestones (`make progress`); checklist, blockers and handover link to the issues.
 
 ### backend 4.0.0-poc.2 → 4.0.0-poc.3 (2026-12-07)
 - Fix: async TTS `turn_id` NameError. Removed unused v3 hybrid retriever/assembler and `MEMORY_HYBRID_RETRIEVAL`, `MEMORY_RECENT_MESSAGE_LIMIT`, `MEMORY_SEMANTIC_LIMIT`.

@@ -1,5 +1,7 @@
 # Docs index
 
+**What is left to do:** [PROGRESS.md](../PROGRESS.md) (generated from the GitHub milestones, epic [#100](https://github.com/lebiraja/lyra/issues/100)).
+
 ## Running system (v3: Lyra, formerly Medusa; code identifiers renamed in P0)
 | Doc | What |
 |---|---|
